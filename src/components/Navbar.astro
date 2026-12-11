@@ -36,7 +36,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
   data-theme-dark={themeDarkLabel}
   data-switch-to-light={switchToLightLabel}
   data-switch-to-dark={switchToDarkLabel}
-  class="navbar sticky top-0 z-50 border-b border-line"
+  class="navbar sticky top-0 z-50 bg-bg border-b border-line"
 >
   <div class="max-w-6xl mx-auto px-4 sm:px-6">
     <div class="flex items-center h-14 gap-2 sm:gap-4">
@@ -237,17 +237,23 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
 </nav>
 
 <style>
-  .navbar {
-    backdrop-filter: blur(12px) saturate(180%);
-    -webkit-backdrop-filter: blur(12px) saturate(180%);
-    background: var(--navbar-bg);
+  @media (min-width: 48rem) {
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      .navbar {
+        background: var(--navbar-bg);
+        -webkit-backdrop-filter: blur(12px) saturate(180%);
+        backdrop-filter: blur(12px) saturate(180%);
+      }
+    }
   }
 
-  @media (max-width: 767px) {
-    .navbar {
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
+  .navbar::after {
+    content: "";
+    position: absolute;
+    inset: calc(100% + 1px) 0 auto;
+    height: 12px;
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
   }
 
   .navbar-separator {
