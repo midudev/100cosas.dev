@@ -12,7 +12,10 @@ import sharp from "sharp"
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, "..")
 const AUTHORS_DIR = join(ROOT, "public/authors")
-const OUTPUT_DIR = join(AUTHORS_DIR, "thumbs")
+const variants = [
+  { directory: "thumbs", size: 64, quality: 72 },
+  { directory: "profiles", size: 224, quality: 82 },
+]
 
 function isFresh(inputPath, outputPath) {
   return (
@@ -27,7 +30,9 @@ async function main() {
     return
   }
 
-  mkdirSync(OUTPUT_DIR, { recursive: true })
+  for (const { directory } of variants) {
+    mkdirSync(join(AUTHORS_DIR, directory), { recursive: true })
+  }
 
   const files = readdirSync(AUTHORS_DIR)
     .filter((file) => file.endsWith(".webp"))
@@ -39,24 +44,24 @@ async function main() {
   await Promise.all(
     files.map(async (file) => {
       const inputPath = join(AUTHORS_DIR, file)
-      const outputPath = join(OUTPUT_DIR, file)
+      for (const { directory, size, quality } of variants) {
+        const outputPath = join(AUTHORS_DIR, directory, file)
+        if (isFresh(inputPath, outputPath)) {
+          skipped += 1
+          continue
+        }
 
-      if (isFresh(inputPath, outputPath)) {
-        skipped += 1
-        return
+        await sharp(inputPath)
+          .resize(size, size, { fit: "cover" })
+          .webp({ quality, effort: 4 })
+          .toFile(outputPath)
+        generated += 1
       }
-
-      await sharp(inputPath)
-        .resize(64, 64, { fit: "cover" })
-        .webp({ quality: 72, effort: 4 })
-        .toFile(outputPath)
-
-      generated += 1
     })
   )
 
   console.log(
-    `[authors] thumbnails: ${generated} generated, ${skipped} skipped → ${OUTPUT_DIR}`
+    `[authors] thumbnails: ${generated} generated, ${skipped} skipped → ${AUTHORS_DIR}`
   )
 }
 

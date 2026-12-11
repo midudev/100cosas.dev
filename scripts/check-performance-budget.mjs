@@ -2,14 +2,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
+import { buildOutput as DIST } from "./build-output.mjs"
 
-const DIST = "dist/client"
 const KB = 1024
 
 const budgets = [
   // El ES es el locale por defecto sin prefijo: su home es "/index.html".
-  { label: "home HTML", path: "index.html", maxGzip: 30 * KB },
-  { label: "EN home HTML", path: "en/index.html", maxGzip: 30 * KB },
+  { label: "home HTML", path: "index.html", maxGzip: 22 * KB },
+  { label: "EN home HTML", path: "en/index.html", maxGzip: 22 * KB },
   { label: "ES search index", path: "search-index.json", maxGzip: 100 * KB },
   { label: "EN search index", path: "en/search-index.json", maxGzip: 55 * KB },
 ]
@@ -75,6 +75,13 @@ if (existsSync(authorThumbDir)) {
   )
   failed ||= !thumbsOk
 }
+
+const profiles = join(DIST, "authors/profiles")
+const photos = readdirSync(join(DIST, "authors")).filter((file) => file.endsWith(".webp"))
+const profileBytes = photos.reduce((total, file) => total + statSync(join(profiles, file)).size, 0)
+const profilesOk = profileBytes > 0 && profileBytes <= 500 * KB
+console.log(`[budget] ${profilesOk ? "ok" : "fail"} author profiles: ${format(profileBytes)} / 500.0 KB`)
+failed ||= !profilesOk
 
 if (failed) {
   process.exit(1)

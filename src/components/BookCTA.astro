@@ -1,6 +1,8 @@
 ---
 import { useTranslations } from "../i18n/utils"
 import DownloadIcon from "../assets/icons/download.svg"
+import ArrowUpRightIcon from "../assets/icons/arrow-up-right.svg"
+import books from "../data/books.json"
 
 const lang = (Astro.currentLocale || "es") as "es" | "en"
 const t = useTranslations(lang)
@@ -29,6 +31,13 @@ const epubUrl = `/100cosas-${lang}.epub`
     >
       {t("book.format_epub")}
       <DownloadIcon class="size-3.5 transition-transform group-hover:translate-y-0.5" />
+    </a>
+    <a
+      href={books[lang].leanpub}
+      class="book-btn group inline-flex items-center gap-2 rounded-full border border-line-strong text-fg px-4 py-2 text-[13px] font-medium hover:bg-surface transition-colors"
+    >
+      Leanpub
+      <ArrowUpRightIcon class="size-3.5" />
     </a>
   </div>
 </div>

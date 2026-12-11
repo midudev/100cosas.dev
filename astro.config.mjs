@@ -47,13 +47,7 @@ export default defineConfig({
     mdx(),
 
     sitemap({
-      i18n: {
-        defaultLocale: 'es',
-        locales: {
-          es: 'es-ES',
-          en: 'en-US',
-        },
-      },
+      // Layout emits hreflang from each page's actual translated URL.
       filter: (page) => {
         const pathname = new URL(page).pathname;
 

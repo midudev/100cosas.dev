@@ -3,9 +3,6 @@ import { getEntry } from "astro:content"
 import { getRelativeLocaleUrl } from "astro:i18n"
 import { useTranslations } from "../i18n/utils"
 import { normalizeSearchText } from "../utils/search"
-import ArrowRightIcon from "../assets/icons/arrow-right.svg"
-import EyeIcon from "../assets/icons/eye.svg"
-import EyeCheckIcon from "../assets/icons/eye-check.svg"
 
 interface Props {
   id: string
@@ -78,26 +75,23 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
       data-id={id}
       data-category={category}
       data-search={searchableText}
-      itemscope
-      itemtype="https://schema.org/Article"
     >
       <a
         href={getRelativeLocaleUrl(lang, `/${tipPath}/${slugWithoutLang}`)}
         class="tc-link"
         aria-label={tipLinkLabel}
-        itemprop="url"
       >
         <div class="tc-meta">
           <span class="tc-num" data-vt-part="number">{id}</span>
           <span class:list={["cat-dot", dotColor]} aria-hidden="true" />
-          <span itemprop="articleSection">{category}</span>
+          <span>{category}</span>
         </div>
 
-        <h3 class="tc-title font-serif" itemprop="headline" data-vt-part="title">
+        <h3 class="tc-title font-serif" data-vt-part="title">
           {title}
         </h3>
 
-        <div class="tc-author" itemprop="author" itemscope itemtype="https://schema.org/Person">
+        <div class="tc-author">
           <div class="tc-avatar" data-vt-part="avatar">
             <img
               src={authorPhoto}
@@ -106,13 +100,11 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
               height="20"
               loading="lazy"
               decoding="async"
-              itemprop="image"
               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
             />
             <span>{initials}</span>
           </div>
-          <span itemprop="name" data-vt-part="author">{authorName}</span>
-          <ArrowRightIcon class="tc-arrow" />
+          <span data-vt-part="author">{authorName}</span>
         </div>
       </a>
 
@@ -130,14 +122,14 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
           data-pending={lang === "es" ? "Marcar como leído" : "Mark as read"}
           data-read={lang === "es" ? "Leído" : "Read"}
         ></span>
-        <EyeIcon class="eye-off" />
-        <EyeCheckIcon class="eye-on" />
       </label>
     </div>
   )
 }
 
-<style>
+<!-- Las clases tc-* son propias de estas tarjetas. Evita repetir el atributo
+     de ámbito de Astro en cada elemento de las 100 tarjetas. -->
+<style is:global>
   .tip-card {
     border-bottom: 1px solid var(--border);
   }
@@ -215,7 +207,10 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
     font-size: 8px;
   }
 
-  .tc-arrow {
+  .tc-author::after {
+    content: "";
+    background: currentColor;
+    mask: url("../assets/icons/arrow-right.svg?inline") center / contain no-repeat;
     width: 14px;
     height: 14px;
     margin-left: auto;
@@ -235,8 +230,8 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
     filter: none;
   }
 
-  .tip-card:hover .tc-arrow,
-  .tip-card:focus-within .tc-arrow {
+  .tip-card:hover .tc-author::after,
+  .tip-card:focus-within .tc-author::after {
     opacity: 1;
     transform: none;
   }
@@ -246,13 +241,13 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
     color: var(--text-muted);
   }
 
-  .is-placeholder .tc-link {
+  .tip-card.is-placeholder .tc-link {
     min-height: 9.5rem;
     color: var(--text-muted);
     opacity: 0.55;
   }
 
-  .is-placeholder .tc-num {
+  .tip-card.is-placeholder .tc-num {
     font-size: 11px;
     color: var(--text-muted);
     margin-bottom: 0.75rem;
@@ -289,19 +284,17 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
     border-radius: 4px;
   }
 
-  .tc-read svg {
+  .tc-read::after {
+    content: "";
     display: block;
     width: 15px;
     height: 15px;
+    background: currentColor;
+    mask: url("../assets/icons/eye.svg?inline") center / contain no-repeat;
   }
 
-  .tc-read .eye-on,
-  .tc-read:has(:checked) .eye-off {
-    display: none;
-  }
-
-  .tc-read:has(:checked) .eye-on {
-    display: block;
+  .tc-read:has(:checked)::after {
+    mask-image: url("../assets/icons/eye-check.svg?inline");
   }
 
   .tip-tooltip {
@@ -325,7 +318,7 @@ const searchableText = normalizeSearchText(`${id} ${title} ${authorName} ${categ
     content: attr(data-pending);
   }
 
-  :checked ~ .tip-tooltip::before {
+  .tc-read :checked ~ .tip-tooltip::before {
     content: attr(data-read);
   }
 

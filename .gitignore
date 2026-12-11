@@ -10,6 +10,7 @@ worker-configuration.d.ts
 
 # generated OG images (built from content at build time)
 public/og/
+public/authors/profiles/
 
 # dependencies
 node_modules/

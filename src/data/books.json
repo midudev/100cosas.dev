@@ -1,0 +1,26 @@
+{
+  "es": {
+    "title": "100 cosas que todo programador debería saber",
+    "description": "100 consejos sobre programación, arquitectura, testing y buenas prácticas de software. Lee online y descarga el libro gratis en PDF y EPUB.",
+    "url": "https://100cosas.dev/",
+    "leanpub": "https://leanpub.com/100cosas",
+    "coverFile": "book-cover.jpg",
+    "coverAlt": "Portada de 100 cosas que todo programador debería saber",
+    "toc": "Índice",
+    "intro": "Introducción",
+    "inspiredBy": "Inspirado en",
+    "license": "Licencia"
+  },
+  "en": {
+    "title": "100 things every programmer should know",
+    "description": "100 tips on programming, software architecture, testing and building better software. Read online and download the free PDF or EPUB.",
+    "url": "https://100cosas.dev/en/",
+    "leanpub": "https://leanpub.com/100cosas-en",
+    "coverFile": "book-cover-en.jpg",
+    "coverAlt": "Cover of 100 things every programmer should know",
+    "toc": "Contents",
+    "intro": "Introduction",
+    "inspiredBy": "Inspired by",
+    "license": "License"
+  }
+}

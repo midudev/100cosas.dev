@@ -1,7 +1,7 @@
 ---
 import { useTranslations } from "../i18n/utils"
 import { getRelativeLocaleUrl } from "astro:i18n"
-import { routes } from "../i18n/ui"
+import { languages, routes } from "../i18n/ui"
 import ArrowUpRightIcon from "../assets/icons/arrow-up-right.svg"
 import CloseIcon from "../assets/icons/close.svg"
 import MoonIcon from "../assets/icons/moon.svg"
@@ -19,6 +19,7 @@ const { total = 100, alternateUrl, showSearch = false } = Astro.props
 const lang = (Astro.currentLocale || "es") as "es" | "en"
 const t = useTranslations(lang)
 
+const otherLang = lang === "es" ? "en" : "es"
 const aboutPath = routes[lang].about
 const themeLabel = t("nav.theme")
 const themeLightLabel = t("nav.theme_light")
@@ -38,7 +39,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
   class="navbar sticky top-0 z-50 border-b border-line"
 >
   <div class="max-w-6xl mx-auto px-4 sm:px-6">
-    <div class="flex items-center h-14 gap-4">
+    <div class="flex items-center h-14 gap-2 sm:gap-4">
 
       <a
         href={getRelativeLocaleUrl(lang, "/")}
@@ -47,6 +48,18 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
         <span class="font-pixel text-[19px] text-accent leading-none">100</span>
         <span class="text-[13px] text-fg-dim group-hover:text-fg transition-colors leading-none">cosas.dev</span>
       </a>
+
+      {alternateUrl && (
+        <a
+          href={alternateUrl}
+          hreflang={otherLang}
+          lang={otherLang}
+          aria-label={languages[otherLang]}
+          class="text-[12px] text-fg-muted hover:text-accent transition-colors py-2 px-1 uppercase"
+        >
+          {otherLang}
+        </a>
+      )}
 
       {showSearch && (
         <div class="navbar-search hidden md:flex items-center flex-1 max-w-sm mx-auto">
@@ -143,7 +156,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
       </div>
 
       <!-- Mobile -->
-      <div class="flex md:hidden items-center gap-3 ml-auto">
+      <div class="flex md:hidden items-center gap-1 sm:gap-3 ml-auto">
         {showSearch && (
           <button
             type="button"
@@ -175,7 +188,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
             aria-atomic="true"
             class="text-[11px] text-fg-muted tabular-nums leading-none">0/{total}</span
           >
-          <div class="w-12 h-[2px] bg-line rounded-full overflow-hidden">
+          <div class="hidden min-[360px]:block w-12 h-[2px] bg-line rounded-full overflow-hidden">
             <div
               id="progress-bar-mobile"
               class="h-full bg-accent rounded-full w-[0%]"
@@ -299,7 +312,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
   const DARK_THEME_COLOR = "#0e0e0f"
   const LIGHT_THEME_COLOR = "#fbfaf6"
 
-  function getReadTips() {
+  function getReadTips(): string[] {
     try {
       const stored = localStorage.getItem(READ_STORAGE_KEY)
       if (!stored) return []
@@ -311,24 +324,21 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
     }
   }
 
-  function saveReadTip(id: string, isRead: boolean) {
+  function saveReadTip(id: string, isRead: boolean, readTips = getReadTips()) {
     try {
-      const readTips = getReadTips()
       const newReadTips = isRead
         ? [...new Set([...readTips, id])]
-        : readTips.filter((tipId: string) => tipId !== id)
+        : readTips.filter((tipId) => tipId !== id)
       localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(newReadTips))
-      updateProgress()
+      updateProgress(newReadTips.length)
     } catch (e) {
       console.error("Error saving read tip to localStorage", e)
     }
   }
 
-  function updateProgress() {
+  function updateProgress(count: number) {
     const navbar = $("#navbar")
     const total = parseInt(navbar?.dataset.total || "100")
-    const readTips = getReadTips()
-    const count = readTips.length
     const percentage = Math.round((count / total) * 100)
 
     $$("#progress-bar, #progress-bar-mobile").forEach((bar) => {
@@ -368,10 +378,27 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
     return document.documentElement.dataset.theme === "light" ? "light" : "dark"
   }
 
+  // Tanto los consejos como la galería usan las mismas variantes de cada SVG.
+  function syncDiagrams(theme: "light" | "dark") {
+    const base = "/images/diagrams/"
+    $$<HTMLImageElement>('img[src^="/images/diagrams/"]').forEach((img) => {
+      const current = img.getAttribute("src")!
+      const original = current.replace(base + "light/", base)
+      const src = theme === "light" ? original.replace(base, base + "light/") : original
+      if (current === src) return
+      img.onerror = theme === "light" ? () => {
+        img.onerror = null
+        img.src = original
+      } : null
+      img.src = src
+    })
+  }
+
   function setTheme(theme: "light" | "dark", save = false) {
     const root = document.documentElement
     root.dataset.theme = theme
     root.style.colorScheme = theme
+    syncDiagrams(theme)
 
     const navbar = $("#navbar")
     const themeLabel = theme === "light"
@@ -420,21 +447,13 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
 
   function initThemeToggle() {
     $$<HTMLButtonElement>("[data-theme-toggle]").forEach((button) => {
-      if (button.dataset.themeBound === "true") return
-      button.dataset.themeBound = "true"
-
-      button.addEventListener("click", () => {
+      button.onclick = () => {
         const nextTheme = getCurrentTheme() === "dark" ? "light" : "dark"
         withoutColorTransitions(() => setTheme(nextTheme, true))
-      })
+      }
     })
 
-    const storedTheme = getThemeFromStorage()
-    if (storedTheme) {
-      setTheme(storedTheme)
-    } else {
-      setTheme(getCurrentTheme())
-    }
+    setTheme(getThemeFromStorage() ?? getCurrentTheme())
   }
 
   function initMobileSearch() {
@@ -443,53 +462,41 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
     const desktopInput = $<HTMLInputElement>("#tips-search")
     const mobileInput = $<HTMLInputElement>("#tips-search-mobile")
 
-    if (toggle && bar) {
-      if (toggle.dataset.searchBound !== "true") {
-        toggle.dataset.searchBound = "true"
-        toggle.addEventListener("click", () => {
-          const isOpen = bar.style.maxHeight !== "0px" && bar.style.maxHeight !== ""
-          if (isOpen) {
-            bar.style.maxHeight = "0px"
-          } else {
-            bar.style.maxHeight = "60px"
-            mobileInput?.focus()
-          }
-        })
-      }
+    if (!toggle || !bar || !desktopInput || !mobileInput) return
+
+    toggle.onclick = () => {
+      const open = bar.style.maxHeight === "60px"
+      bar.style.maxHeight = open ? "0px" : "60px"
+      if (!open) mobileInput.focus()
     }
 
-    if (desktopInput && mobileInput) {
-      if (desktopInput.dataset.syncBound !== "true") {
-        desktopInput.dataset.syncBound = "true"
-        desktopInput.addEventListener("input", () => {
-          mobileInput.value = desktopInput.value
-        })
-      }
-
-      if (mobileInput.dataset.syncBound !== "true") {
-        mobileInput.dataset.syncBound = "true"
-        mobileInput.addEventListener("input", () => {
-          desktopInput.value = mobileInput.value
-          desktopInput.dispatchEvent(new Event("input", { bubbles: true }))
-        })
-      }
+    desktopInput.oninput = () => {
+      mobileInput.value = desktopInput.value
+    }
+    mobileInput.oninput = () => {
+      desktopInput.value = mobileInput.value
+      desktopInput.dispatchEvent(new Event("input", { bubbles: true }))
     }
   }
 
   function init() {
     const readTips = getReadTips()
 
+    const currentId = $("[data-tip-id]")?.dataset.tipId
+    if (currentId && !readTips.includes(currentId)) {
+      saveReadTip(currentId, true, readTips)
+    } else {
+      updateProgress(readTips.length)
+    }
+
     $$<HTMLInputElement>(".read-toggle").forEach((checkbox) => {
-      checkbox.checked = readTips.includes(checkbox.getAttribute("data-id"))
+      checkbox.checked = readTips.includes(checkbox.dataset.id ?? "")
     })
 
-    updateProgress()
     initThemeToggle()
     initMobileSearch()
   }
 
   document.addEventListener("change", handleCheckboxChange)
-
-  init()
   document.addEventListener("astro:page-load", init)
 </script>

@@ -136,6 +136,9 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
     container.dataset.scrollEnhanced = "true"
 
     const bar = container.closest(".filter-bar")
+    const controller = new AbortController()
+    const { signal } = controller
+    document.addEventListener("astro:before-swap", () => controller.abort(), { once: true })
 
     const updateFades = () => {
       if (!(bar instanceof HTMLElement)) return
@@ -177,12 +180,12 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
       const dx = e.clientX - startX
       if (Math.abs(dx) > 4) moved = true
       container.scrollLeft = startScrollLeft - dx
-    })
+    }, { signal })
 
     window.addEventListener("mouseup", () => {
       isDragging = false
       container.classList.remove("is-dragging")
-    })
+    }, { signal })
 
     container.addEventListener(
       "click",
@@ -197,9 +200,11 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
     container.addEventListener("scroll", updateFades, { passive: true })
 
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(updateFades).observe(container)
+      const observer = new ResizeObserver(updateFades)
+      observer.observe(container)
+      signal.addEventListener("abort", () => observer.disconnect())
     } else {
-      window.addEventListener("resize", updateFades)
+      window.addEventListener("resize", updateFades, { signal })
     }
 
     // Recompute once web fonts have loaded: font swaps change text width
@@ -211,6 +216,5 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
     updateFades()
   }
 
-  initFilterScroll()
   document.addEventListener("astro:page-load", initFilterScroll)
 </script>

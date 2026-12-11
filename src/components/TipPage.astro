@@ -1,5 +1,6 @@
 ---
-import { getEntry, getCollection, render, type CollectionEntry } from "astro:content"
+import { getEntry, render, type CollectionEntry } from "astro:content"
+import books from "../data/books.json"
 import Layout from "../layouts/Layout.astro"
 import Navbar from "./Navbar.astro"
 import Footer from "./Footer.astro"
@@ -20,14 +21,16 @@ interface TipNavItem {
 interface Props {
   entry: CollectionEntry<"tips">
   total: number
-  alternateUrl: string
+  seoTitle: string
+  authorTips: (TipNavItem & { id: string })[]
+  alternateUrl?: string
   canonical?: string
   noindex?: boolean
   prev?: TipNavItem | null
   next?: TipNavItem | null
 }
 
-const { entry, total, alternateUrl, canonical, noindex = false, prev, next } = Astro.props
+const { entry, total, seoTitle, authorTips, alternateUrl, canonical, noindex = false, prev, next } = Astro.props
 const { Content, headings } = await render(entry)
 // Índice del consejo: solo secciones de primer nivel (##) para que quepa en el aside
 const tocHeadings = headings.filter((heading) => heading.depth === 2)
@@ -60,14 +63,6 @@ const {
 // Avatares de 32/40px: usar la miniatura de 64px (~4 KB) en vez de la foto completa (1200px+, 40-96 KB)
 const authorPhoto = `/authors/thumbs/${authorEntry.data.id}.webp`
 
-const allTips = await getCollection("tips", ({ id: tipId }) =>
-  tipId.startsWith(`${lang}/`)
-)
-const authorTips = allTips
-  .filter((tip) => tip.data.author === authorId && tip.data.id !== id)
-  .sort((a, b) => parseInt(a.data.id) - parseInt(b.data.id))
-  .slice(0, 5)
-
 // Tiempo de lectura aproximado (sin contar bloques de código)
 const proseWords = (entry.body ?? "")
   .replace(/```[\s\S]*?```/g, "")
@@ -86,6 +81,9 @@ const linkedinShareUrl = `https://www.linkedin.com/sharing/share-offsite/?${new 
 // El slug empieza por el número del consejo: "02-el-tipo-correcto..."
 const nextNumber = next?.slug.split("-")[0]
 
+const profilePath = getRelativeLocaleUrl(lang, `/autor/${authorId}`)
+const profileUrl = new URL(profilePath, Astro.site).href
+const book = books[lang]
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Article",
@@ -93,11 +91,16 @@ const jsonLd = {
   description,
   mainEntityOfPage: pageUrl,
   image: [new URL(`/og/${entry.id}.jpg`, Astro.site).toString()],
-  inLanguage: lang === "es" ? "es-ES" : "en-US",
-  author: {
+  inLanguage: lang,
+  articleSection: category,
+  isAccessibleForFree: true,
+  author: { "@type": "Organization", name: "100cosas.dev", url: Astro.site?.href },
+  // El perfil identifica a quien inspira el consejo, no a quien redacta el artículo.
+  mentions: {
     "@type": "Person",
+    "@id": `${profileUrl}#person`,
     name: authorName,
-    url: `https://100cosas.dev/${lang === 'es' ? 'autor' : 'en/autor'}/${authorId}`,
+    url: profileUrl,
   },
   publisher: {
     "@type": "Organization",
@@ -108,17 +111,20 @@ const jsonLd = {
     },
   },
   isPartOf: {
-    "@type": "WebSite",
-    name: "100cosas.dev",
-    url: "https://100cosas.dev",
+    "@type": "Book",
+    "@id": `${book.url}#book`,
+    name: book.title,
+    url: book.url,
   },
 }
 ---
 
 <Layout
-  title={`${title} | 100cosas.dev`}
+  title={seoTitle}
   description={description}
   ogType="article"
+  author="100cosas.dev"
+  section={category}
   image={`/og/${entry.id}.jpg`}
   canonical={canonical}
   alternateUrl={alternateUrl}
@@ -142,8 +148,6 @@ const jsonLd = {
       <!-- Article -->
       <article
         class="min-w-0 max-w-[40rem]"
-        itemscope
-        itemtype="https://schema.org/Article"
         data-tip-id={id}
       >
         <header class="mb-12 pb-10 border-b border-line">
@@ -151,12 +155,11 @@ const jsonLd = {
             <span class="text-accent tabular-nums" data-vt-part="number">Nº {id}</span>
             <span class="text-line-strong" aria-hidden="true">/</span>
             <span class:list={["cat-dot", dotColor]} aria-hidden="true"></span>
-            <span itemprop="articleSection">{category}</span>
+            <span>{category}</span>
           </div>
 
           <h1
             class="font-serif text-[2.25rem] md:text-5xl lg:text-[3.4rem] font-normal text-fg leading-[1.08] tracking-[-0.022em] text-balance mb-9"
-            itemprop="headline"
             data-vt-part="title"
           >
             {title}
@@ -164,11 +167,8 @@ const jsonLd = {
 
           <div class="flex items-center justify-between gap-4 flex-wrap">
             <a
-              href={getRelativeLocaleUrl(lang, `/autor/${authorId}`)}
+              href={profilePath}
               class="inline-flex items-center gap-3 group"
-              itemprop="author"
-              itemscope
-              itemtype="https://schema.org/Person"
             >
               <div
                 class="size-9 rounded-full bg-surface-2 flex items-center justify-center text-xs text-fg-dim overflow-hidden"
@@ -183,7 +183,6 @@ const jsonLd = {
                       height="36"
                       decoding="async"
                       class="w-full h-full object-cover"
-                      itemprop="image"
                     />
                   ) : (
                     authorInitials
@@ -194,7 +193,6 @@ const jsonLd = {
                 <span class="eyebrow !text-[10px]">{t('tip.author')}</span>
                 <span
                   class="text-[13px] text-fg group-hover:text-accent transition-colors"
-                  itemprop="name"
                   data-vt-part="author"
                 >
                   {authorName}
@@ -228,7 +226,6 @@ const jsonLd = {
 
         <div
           class="prose prose-reading max-w-none"
-          itemprop="articleBody"
           data-tip-prose
           data-anchor-label={t("tip.copy_section_link")}
           data-copied-label={t("tip.link_copied")}
@@ -271,65 +268,6 @@ const jsonLd = {
             )}
           </nav>
         )}
-
-        <script is:inline>
-          (() => {
-            const DIAGRAM_PATH = "/images/diagrams/"
-            const LIGHT_DIAGRAM_PATH = "/images/diagrams/light/"
-
-            function getDiagramSources(img) {
-              const currentSrc = img.dataset.diagramDarkSrc || img.getAttribute("src") || ""
-              const currentPath = currentSrc.startsWith("http")
-                ? new URL(currentSrc).pathname
-                : currentSrc
-
-              if (!currentPath.includes(DIAGRAM_PATH)) return null
-
-              const darkSrc = currentPath.includes(LIGHT_DIAGRAM_PATH)
-                ? currentPath.replace(LIGHT_DIAGRAM_PATH, DIAGRAM_PATH)
-                : currentPath
-              const lightSrc = darkSrc.replace(DIAGRAM_PATH, LIGHT_DIAGRAM_PATH)
-
-              img.dataset.diagramDarkSrc = darkSrc
-              img.dataset.diagramLightSrc = lightSrc
-
-              return { darkSrc, lightSrc }
-            }
-
-            function syncDiagramsToTheme() {
-              const isLight = document.documentElement.dataset.theme === "light"
-              document
-                .querySelectorAll('article .prose img[src*="/images/diagrams/"], article .prose img[data-diagram-dark-src]')
-                .forEach((img) => {
-                  const sources = getDiagramSources(img)
-                  if (!sources) return
-
-                  const nextSrc = isLight ? sources.lightSrc : sources.darkSrc
-                  if (img.getAttribute("src") !== nextSrc) {
-                    img.setAttribute("src", nextSrc)
-                  }
-
-                  if (img.dataset.diagramFallbackBound === "true") return
-                  img.dataset.diagramFallbackBound = "true"
-                  img.addEventListener("error", () => {
-                    const darkSrc = img.dataset.diagramDarkSrc
-                    if (darkSrc && img.getAttribute("src") !== darkSrc) {
-                      img.setAttribute("src", darkSrc)
-                    }
-                  })
-                })
-            }
-
-            const observer = new MutationObserver(syncDiagramsToTheme)
-            observer.observe(document.documentElement, {
-              attributes: true,
-              attributeFilter: ["data-theme"],
-            })
-
-            syncDiagramsToTheme()
-            document.addEventListener("astro:page-load", syncDiagramsToTheme)
-          })()
-        </script>
       </article>
 
       <!-- Aside: autor arriba (se va con el scroll), índice + descargas fijos -->
@@ -339,7 +277,7 @@ const jsonLd = {
           <div>
             <p class="eyebrow mb-4">{t('tip.author')}</p>
             <a
-              href={getRelativeLocaleUrl(lang, `/autor/${authorId}`)}
+              href={profilePath}
               class="flex items-center gap-3 group"
             >
               <div class="size-10 rounded-full bg-surface-2 overflow-hidden shrink-0">
@@ -370,20 +308,17 @@ const jsonLd = {
             <div>
               <p class="eyebrow mb-4">{t('tip.more_by_author')}</p>
               <ul class="space-y-3">
-                {authorTips.map((tip) => {
-                  const tipSlug = tip.id.replace(/^(es|en)\//, "")
-                  return (
-                    <li>
-                      <a
-                        href={getRelativeLocaleUrl(lang, `/${tipPath}/${tipSlug}`)}
-                        class="flex items-baseline gap-3 group"
-                      >
-                        <span class="text-[11px] text-fg-muted tabular-nums shrink-0 group-hover:text-accent transition-colors">{tip.data.id}</span>
-                        <span class="font-serif text-[15px] leading-snug text-fg-dim group-hover:text-fg transition-colors">{tip.data.title}</span>
-                      </a>
-                    </li>
-                  )
-                })}
+                {authorTips.map((tip) => (
+                  <li>
+                    <a
+                      href={getRelativeLocaleUrl(lang, `/${tipPath}/${tip.slug}`)}
+                      class="flex items-baseline gap-3 group"
+                    >
+                      <span class="text-[11px] text-fg-muted tabular-nums shrink-0 group-hover:text-accent transition-colors">{tip.id}</span>
+                      <span class="font-serif text-[15px] leading-snug text-fg-dim group-hover:text-accent transition-colors">{tip.title}</span>
+                    </a>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
@@ -472,16 +407,6 @@ const jsonLd = {
 
   <Footer />
 </Layout>
-
-<script define:vars={{ id }}>
-  const STORAGE_KEY = "read-tips"
-  const stored = localStorage.getItem(STORAGE_KEY)
-  const readTips = stored ? JSON.parse(stored) : []
-  if (!readTips.includes(id)) {
-    readTips.push(id)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(readTips))
-  }
-</script>
 
 <script>
   import { $, $$ } from "../utils/dom"

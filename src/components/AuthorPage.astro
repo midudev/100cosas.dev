@@ -19,13 +19,15 @@ interface Props {
 
 const { entry, authorTips, totalTips, alternateUrl } = Astro.props
 const { id: authorIdField, name, bio, initials, x, github } = entry.data
-const photo = `/authors/${authorIdField}.webp`
+const originalPhoto = `/authors/${authorIdField}.webp`
+const photo = import.meta.env.DEV ? originalPhoto : `/authors/profiles/${authorIdField}.webp`
 
 const lang = (Astro.currentLocale as "es" | "en") || "es"
 const t = useTranslations(lang)
-const authorBio = bio[lang] || bio[lang === "es" ? "es" : "en"]
+const authorBio = bio[lang] || bio.es || bio.en
 const selfCanonical =
   lang === "es" ? `/autor/${authorIdField}/` : `/en/autor/${authorIdField}/`
+const profileUrl = new URL(selfCanonical, Astro.site).href
 ---
 
 <Layout
@@ -37,11 +39,19 @@ const selfCanonical =
 >
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "Person",
-    name: name,
-    description: authorBio,
-    image: `https://100cosas.dev${photo}`,
-    sameAs: [x, github].filter(Boolean),
+    "@type": "WebPage",
+    url: profileUrl,
+    inLanguage: lang,
+    name,
+    mainEntity: {
+      "@type": "Person",
+      "@id": `${profileUrl}#person`,
+      name,
+      url: profileUrl,
+      description: authorBio,
+      image: new URL(originalPhoto, Astro.site).href,
+      sameAs: [x, github].filter(Boolean),
+    },
   })} />
 
   <Navbar total={totalTips} alternateUrl={alternateUrl} />
@@ -57,8 +67,6 @@ const selfCanonical =
 
     <header
       class="mb-16 md:mb-20 grid gap-8 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start"
-      itemscope
-      itemtype="https://schema.org/Person"
     >
       <div class="size-24 md:size-28 rounded-full bg-surface-2 flex items-center justify-center text-2xl text-fg-dim overflow-hidden shrink-0">
         {
@@ -70,7 +78,6 @@ const selfCanonical =
               height="112"
               decoding="async"
               class="w-full h-full object-cover"
-              itemprop="image"
             />
           ) : (
             initials
@@ -82,14 +89,12 @@ const selfCanonical =
         <p class="eyebrow mb-3">{t('author.title')}</p>
         <h1
           class="font-serif font-normal text-4xl md:text-6xl leading-[1.05] tracking-[-0.025em] text-fg mb-5 text-balance"
-          itemprop="name"
         >
           {name}
         </h1>
 
         <p
           class="font-serif text-lg md:text-xl leading-relaxed text-fg-dim text-pretty"
-          itemprop="description"
         >
           {authorBio}
         </p>
@@ -104,7 +109,6 @@ const selfCanonical =
                   rel="noopener noreferrer"
                   aria-label={lang === "es" ? `${name} en X (se abre en una pestaña nueva)` : `${name} on X (opens in a new tab)`}
                   class="text-fg-muted hover:text-fg hover:bg-surface transition-colors p-2 rounded-full"
-                  itemprop="sameAs"
                 >
                   <XIcon class="size-4" />
                 </a>
@@ -118,7 +122,6 @@ const selfCanonical =
                   rel="noopener noreferrer"
                   aria-label={lang === "es" ? `${name} en GitHub (se abre en una pestaña nueva)` : `${name} on GitHub (opens in a new tab)`}
                   class="text-fg-muted hover:text-fg hover:bg-surface transition-colors p-2 rounded-full"
-                  itemprop="sameAs"
                 >
                   <GithubIcon class="size-4" />
                 </a>
@@ -129,16 +132,18 @@ const selfCanonical =
       </div>
     </header>
 
-    <section>
-      <h2 class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
-        <span class="eyebrow">{t('author.tips')} {name}</span>
-        <span class="text-[12px] text-fg-muted tabular-nums">{authorTips.length}</span>
-      </h2>
+    {authorTips.length > 0 && (
+      <section>
+        <h2 class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+          <span class="eyebrow">{t('author.tips')} {name}</span>
+          <span class="text-[12px] text-fg-muted tabular-nums">{authorTips.length}</span>
+        </h2>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10">
-        {authorTips.map((tip) => <TipCard {...tip.data} slug={tip.id} />)}
-      </div>
-    </section>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10">
+          {authorTips.map((tip) => <TipCard {...tip.data} slug={tip.id} />)}
+        </div>
+      </section>
+    )}
   </main>
 
   <Footer />

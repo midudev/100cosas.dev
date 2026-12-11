@@ -9,6 +9,7 @@
     "build": "node scripts/generate-author-thumbs.mjs && node scripts/generate-og-tips.mjs && astro build",
     "preview": "astro preview",
     "performance:budget": "node scripts/check-performance-budget.mjs",
+    "seo:check": "node scripts/check-seo.mjs",
     "astro": "astro",
     "export": "node scripts/generate-formats.mjs",
     "generate:og": "node scripts/generate-og-image.mjs",

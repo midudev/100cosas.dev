@@ -18,7 +18,6 @@ const infographics = tipsEntries.flatMap((entry) => {
 
   return Array.from(body.matchAll(diagramPattern), (match) => {
     const [, alt, src] = match
-    const lightSrc = src.replace("/images/diagrams/", "/images/diagrams/light/")
 
     return {
       id: entry.data.id,
@@ -28,7 +27,6 @@ const infographics = tipsEntries.flatMap((entry) => {
       slug,
       alt,
       src,
-      lightSrc,
     }
   })
 })
@@ -38,7 +36,6 @@ const infographics = tipsEntries.flatMap((entry) => {
   title="Infografías | 100cosas.dev"
   description="Vista rápida de todas las infografías de 100cosas.dev para revisar conceptos sin entrar en cada artículo."
   canonical="/infografias/"
-  alternateUrl="/en/"
   noindex={true}
 >
   <Navbar total={tipsEntries.length} />
@@ -76,7 +73,7 @@ const infographics = tipsEntries.flatMap((entry) => {
             {infographics.map((item) => (
               <article class="infographic-card group">
                 <a
-                  href={`/consejo/${item.slug}`}
+                  href={`/consejo/${item.slug}/`}
                   class="block rounded-md border border-white/[0.07] bg-white/[0.025] overflow-hidden transition-colors hover:border-sky-500/35 hover:bg-white/[0.045]"
                 >
                   <div class="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
@@ -100,8 +97,6 @@ const infographics = tipsEntries.flatMap((entry) => {
                   <figure class="bg-[var(--surface)]">
                     <img
                       src={item.src}
-                      data-diagram-dark-src={item.src}
-                      data-diagram-light-src={item.lightSrc}
                       alt={item.alt}
                       loading="lazy"
                       decoding="async"
@@ -123,43 +118,6 @@ const infographics = tipsEntries.flatMap((entry) => {
 
   <Footer />
 </Layout>
-
-<script is:inline>
-  (() => {
-    function syncInfographicsToTheme() {
-      const isLight = document.documentElement.dataset.theme === "light"
-      document.querySelectorAll("[data-diagram-dark-src]").forEach((image) => {
-        if (!(image instanceof HTMLImageElement)) return
-        const img = image
-        const nextSrc = isLight
-          ? img.dataset.diagramLightSrc
-          : img.dataset.diagramDarkSrc
-
-        if (nextSrc && img.getAttribute("src") !== nextSrc) {
-          img.setAttribute("src", nextSrc)
-        }
-
-        if (img.dataset.diagramFallbackBound === "true") return
-        img.dataset.diagramFallbackBound = "true"
-        img.addEventListener("error", () => {
-          const darkSrc = img.dataset.diagramDarkSrc
-          if (darkSrc && img.getAttribute("src") !== darkSrc) {
-            img.setAttribute("src", darkSrc)
-          }
-        })
-      })
-    }
-
-    const observer = new MutationObserver(syncInfographicsToTheme)
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    })
-
-    syncInfographicsToTheme()
-    document.addEventListener("astro:page-load", syncInfographicsToTheme)
-  })()
-</script>
 
 <style>
   .infographic-card {

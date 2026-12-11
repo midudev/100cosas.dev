@@ -9,6 +9,7 @@ import Footer from "./Footer.astro"
 import { type CollectionEntry } from "astro:content"
 import { useTranslations } from "../i18n/utils"
 import CloseIcon from "../assets/icons/close.svg"
+import books from "../data/books.json"
 
 interface Props {
   sortedTips: CollectionEntry<"tips">[]
@@ -21,17 +22,32 @@ const { sortedTips, canonical, alternateUrl, noindex = false } = Astro.props
 const lang = (Astro.currentLocale as "es" | "en") || "es"
 const t = useTranslations(lang)
 const searchIndexUrl = lang === "es" ? "/search-index.json" : "/en/search-index.json"
-const pageTitle = `${t("hero.title")} ${t("hero.subtitle")}`
-const pageDescription = t("hero.description")
+const book = books[lang]
 const authorsCount = new Set(sortedTips.map((tip) => tip.data.author)).size
 
 const collectionJsonLd = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
-  name: pageTitle,
-  description: pageDescription,
+  name: book.title,
+  description: book.description,
   url: new URL(canonical ?? Astro.url.pathname, Astro.site).toString(),
-  inLanguage: lang === "es" ? "es-ES" : "en-US",
+  inLanguage: lang,
+  mainEntity: {
+    "@type": "Book",
+    "@id": `${book.url}#book`,
+    name: book.title,
+    description: book.description,
+    url: book.url,
+    sameAs: book.leanpub,
+    inLanguage: lang,
+    isAccessibleForFree: true,
+    license: "https://creativecommons.org/licenses/by-nc/4.0/",
+    publisher: { "@type": "Organization", name: "100cosas.dev", url: Astro.site?.href },
+    encoding: [
+      { "@type": "MediaObject", encodingFormat: "application/pdf", contentUrl: new URL(`/100cosas-${lang}.pdf`, Astro.site).href },
+      { "@type": "MediaObject", encodingFormat: "application/epub+zip", contentUrl: new URL(`/100cosas-${lang}.epub`, Astro.site).href },
+    ],
+  },
   isPartOf: {
     "@type": "WebSite",
     name: "100cosas.dev",
@@ -63,8 +79,8 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
 ---
 
 <Layout
-  title={`${pageTitle} | 100cosas.dev`}
-  description={pageDescription}
+  title={book.title}
+  description={book.description}
   canonical={canonical}
   alternateUrl={alternateUrl}
   noindex={noindex}
@@ -214,10 +230,10 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
         // Los huecos "Próximamente" no son resultados: se ocultan mientras se busca
         const isPlaceholder = el.classList.contains("is-placeholder")
         const matchesSearch = !isSearching || (!isPlaceholder && searchable.includes(query))
-        const isVisible = matchesCategory && matchesSearch
+        const hidden = !matchesCategory || !matchesSearch
 
-        el.style.display = isVisible ? "block" : "none"
-        if (isVisible) visibleCount += 1
+        if (el.hidden !== hidden) el.hidden = hidden
+        if (!hidden) visibleCount += 1
       })
 
       if (searchSummary) {
@@ -241,22 +257,19 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
       }
     }
 
-    if (filterContainer && filterContainer.dataset.filterBound !== "true") {
-      filterContainer.dataset.filterBound = "true"
-      filterContainer.addEventListener("click", (event) => {
-        const button = (event.target as HTMLElement | null)?.closest(".filter-btn")
-        if (!button) return
+    filterContainer?.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement | null)?.closest(".filter-btn")
+      if (!button) return
 
-        $$(".filter-btn", filterContainer).forEach((btn) => {
-          btn.setAttribute("data-active", "false")
-          btn.setAttribute("aria-pressed", "false")
-        })
-
-        button.setAttribute("data-active", "true")
-        button.setAttribute("aria-pressed", "true")
-        applyFilters()
+      $$(".filter-btn", filterContainer).forEach((btn) => {
+        btn.setAttribute("data-active", "false")
+        btn.setAttribute("aria-pressed", "false")
       })
-    }
+
+      button.setAttribute("data-active", "true")
+      button.setAttribute("aria-pressed", "true")
+      applyFilters()
+    })
 
     searchInput.dataset.searchBound = "true"
     searchInput.addEventListener("input", () => {
@@ -303,12 +316,8 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
     }
   }
 
-  if (document.documentElement.dataset.searchShortcutBound !== "true") {
-    document.documentElement.dataset.searchShortcutBound = "true"
-    document.addEventListener("keydown", handleSearchKeydown)
-    document.addEventListener("click", handleSearchClear)
-  }
+  document.addEventListener("keydown", handleSearchKeydown)
+  document.addEventListener("click", handleSearchClear)
 
-  initSearch()
   document.addEventListener("astro:page-load", initSearch)
 </script>

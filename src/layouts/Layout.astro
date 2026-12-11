@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css"
+import books from "../data/books.json"
 import { ClientRouter } from "astro:transitions"
 import { Font } from "astro:assets"
 
@@ -13,7 +14,7 @@ interface Props {
   publishedTime?: string
   modifiedTime?: string
   author?: string
-  keywords?: string[]
+  section?: string
   noindex?: boolean
 }
 
@@ -27,11 +28,11 @@ const {
   publishedTime,
   modifiedTime,
   author = "midudev",
-  keywords = ["programación", "desarrollo", "software", "consejos", "clean code", "buenas prácticas"],
+  section,
   noindex = false,
 } = Astro.props
 
-const lang = Astro.currentLocale || "es"
+const lang = Astro.currentLocale === "en" ? "en" : "es"
 
 /** Normalize site paths so canonical/hreflang always match trailingSlash: 'always' */
 function normalizeSitePath(path: string): string {
@@ -52,18 +53,9 @@ const lightThemeColor = "#fbfaf6"
 
 // Logic for hreflang — never invent alternate paths by prefixing locale;
 // wrong guesses create 404s (e.g. /en/consejo/spanish-slug).
-const localeCode = lang === "es" ? "es-ES" : "en-US"
-const alternateLocaleCode = lang === "es" ? "en-US" : "es-ES"
-const alternatePath = alternateUrl
-  ? normalizeSitePath(alternateUrl)
-  : lang === "es"
-    ? "/en/"
-    : "/"
-const alternateURL = new URL(alternatePath, Astro.site)
-// x-default: Spanish (default locale) version of this page when available
-const xDefaultPath =
-  lang === "es" ? canonicalPath : alternatePath === "/en/" ? "/" : alternatePath
-const xDefaultURL = new URL(xDefaultPath, Astro.site)
+const alternateLocaleCode = lang === "es" ? "en" : "es"
+const alternateURL = alternateUrl ? new URL(normalizeSitePath(alternateUrl), Astro.site) : undefined
+const xDefaultURL = lang === "es" ? canonicalURL : alternateURL
 
 // Determinar título SEO optimizado
 const seoTitle = title.includes("100cosas.dev") ? title : `${title} | 100cosas.dev`
@@ -73,9 +65,9 @@ const baseJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "100cosas.dev",
-  "alternateName": "100 Cosas que Todo Programador Debería Saber",
+  "alternateName": books[lang].title,
   "url": "https://100cosas.dev",
-  "inLanguage": ["es-ES", "en-US"],
+  "inLanguage": ["es", "en"],
   "description": lang === "es"
     ? "Consejos fundamentales para programadores y desarrolladores de software"
     : "Essential tips for programmers and software developers",
@@ -114,6 +106,7 @@ const breadcrumbJsonLd = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" id="theme-color-meta" content={darkThemeColor} />
     <script is:inline>
       (() => {
         const STORAGE_KEY = "site-theme"
@@ -163,11 +156,8 @@ const breadcrumbJsonLd = {
 
     <!-- Indexación -->
     <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
-    <meta name="googlebot" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
-    <meta name="bingbot" content={noindex ? "noindex, nofollow" : "index, follow"} />
 
     <!-- Temática y Color -->
-    <meta name="theme-color" id="theme-color-meta" content={darkThemeColor} />
     <meta name="color-scheme" content="dark light" />
     <meta name="msapplication-TileColor" content={lightThemeColor} />
 
@@ -175,9 +165,9 @@ const breadcrumbJsonLd = {
     <meta name="format-detection" content="telephone=no" />
 
     <!-- i18n Hreflang -->
-    {!noindex && (
+    {!noindex && alternateURL && (
       <>
-        <link rel="alternate" hreflang={localeCode} href={canonicalURL} />
+        <link rel="alternate" hreflang={lang} href={canonicalURL} />
         <link rel="alternate" hreflang={alternateLocaleCode} href={alternateURL} />
         <link rel="alternate" hreflang="x-default" href={xDefaultURL} />
       </>
@@ -194,7 +184,7 @@ const breadcrumbJsonLd = {
     <meta property="og:image:alt" content={title} />
     <meta property="og:site_name" content="100cosas.dev" />
     <meta property="og:locale" content={lang === "es" ? "es_ES" : "en_US"} />
-    <meta property="og:locale:alternate" content={lang === "es" ? "en_US" : "es_ES"} />
+    {alternateURL && <meta property="og:locale:alternate" content={lang === "es" ? "en_US" : "es_ES"} />}
     {ogType === "article" && publishedTime && (
       <meta property="article:published_time" content={publishedTime} />
     )}
@@ -203,11 +193,8 @@ const breadcrumbJsonLd = {
     )}
     {ogType === "article" && (
       <>
-        <meta property="article:author" content={author} />
-        <meta property="article:section" content="Programación" />
-        {keywords.map((keyword) => (
-          <meta property="article:tag" content={keyword} />
-        ))}
+        <meta property="article:author" content={Astro.site} />
+        <meta property="article:section" content={section} />
       </>
     )}
 
@@ -222,7 +209,7 @@ const breadcrumbJsonLd = {
     <meta name="twitter:domain" content="100cosas.dev" />
 
     <!-- Font preload -->
-    <link rel="preload" href="/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/GeistMono-Latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/GeistPixel-Square-digits.woff2" as="font" type="font/woff2" crossorigin />
     <Font cssVariable="--font-newsreader" preload={[{ style: "normal", subset: "latin" }]} />
 
