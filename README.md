@@ -42,6 +42,17 @@ To run the project locally, follow these steps:
    ```
    Open [http://localhost:4321](http://localhost:4321) in your browser.
 
+## Book downloads
+
+Run `pnpm export` to regenerate the Spanish and English PDF and EPUB files in `public/`. PDF export uses the Chromium headless shell bundled with Puppeteer. EPUB export runs without Chromium.
+
+```bash
+pnpm export --lang es --format epub --output-dir /tmp/100cosas-books
+epubcheck /tmp/100cosas-books/100cosas-es.epub
+```
+
+Both editions are available for free in PDF and EPUB on Leanpub. The [Spanish edition](https://leanpub.com/100cosas) and the [English edition](https://leanpub.com/100cosas-en) are linked under Translations.
+
 ## 🤝 Contributing
 
 We welcome contributions! Whether it's adding a new tip, correcting a translation, or improving the UI, your help is appreciated.

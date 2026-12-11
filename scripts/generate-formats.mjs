@@ -1,287 +1,194 @@
-import fs from 'fs-extra';
-import path from 'path';
-import { glob } from 'glob';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import matter from 'gray-matter';
-import { marked } from 'marked';
-import { createHighlighter } from 'shiki';
-import Epub from 'epub-gen';
-import puppeteer from 'puppeteer';
-import { pathToFileURL } from 'url';
+import { Marked } from 'marked';
+import { bundledLanguages, createHighlighter } from 'shiki';
+import sharp from 'sharp';
+import books from '../src/data/books.json' with { type: 'json' };
+import { bookIntroduction } from './templates/book-introduction.mjs';
+import { buildEpub, escapeHtml } from './templates/book-epub.mjs';
+import { pdfDocument } from './templates/book-pdf.mjs';
 
-const LANGUAGES = ['es', 'en'];
-const CONTENT_PATH = 'src/content/tips';
-const AUTHORS_PATH = 'src/content/authors';
-const OUTPUT_DIR = 'public';
-const EPUB_OPF_TEMPLATE_PATH = 'scripts/templates/epub3-content.opf.ejs';
-
-async function getAuthor(authorId) {
-  try {
-    const authorData = await fs.readJson(path.join(AUTHORS_PATH, `${authorId}.json`));
-    return authorData;
-  } catch (error) {
-    console.warn(`Author ${authorId} not found`);
-    return { name: authorId };
-  }
+const { values: args } = parseArgs({
+  options: {
+    lang: { type: 'string', multiple: true },
+    format: { type: 'string', multiple: true },
+    'output-dir': { type: 'string', default: 'public' },
+  },
+});
+const languages = new Set(args.lang ?? Object.keys(books));
+const formats = new Set(args.format ?? ['epub', 'pdf']);
+for (const lang of languages) {
+  if (!Object.hasOwn(books, lang)) throw new Error(`Unsupported language: ${lang}`);
+}
+for (const format of formats) {
+  if (!['epub', 'pdf'].includes(format)) throw new Error(`Unsupported format: ${format}`);
 }
 
-async function imageToBase64(filePath) {
-  try {
-    const bitmap = await fs.readFile(filePath);
-    const extension = path.extname(filePath).replace('.', '').toLowerCase();
-    const base64 = Buffer.from(bitmap).toString('base64');
-    const mimeMap = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
-    const mime = mimeMap[extension] || `image/${extension}`;
-    return `data:${mime};base64,${base64}`;
-  } catch (error) {
-    console.error(`Error converting image to base64: ${filePath}`, error);
-    return null;
+const dist = resolve(args['output-dir']);
+const content = new URL('../src/content/', import.meta.url);
+const publicDir = new URL('../public/', import.meta.url);
+const dataUrl = (bytes, mime) => `data:${mime};base64,${bytes.toString('base64')}`;
+const mimeTypes = new Map([
+  ['.svg', 'image/svg+xml'], ['.png', 'image/png'], ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'],
+]);
+const imageCache = new Map();
+const authorFiles = new Map();
+
+async function loadImage(src, index) {
+  const url = new URL(src, 'https://100cosas.dev');
+  if (url.origin !== 'https://100cosas.dev' || !src.startsWith('/')) {
+    throw new Error(`Book images must be stored in public/: ${src}`);
   }
+  const file = url.pathname.replace(/^\/images\/diagrams\/(?!light\/)/, '/images/diagrams/light/');
+  const ext = extname(file);
+  const mime = mimeTypes.get(ext);
+  if (!mime) throw new Error(`Unsupported book image: ${src}`);
+  const bytes = await readFile(new URL(file.slice(1), publicDir));
+  const usePng = formats.has('epub') && ext === '.webp';
+  let epubBytes = bytes;
+  if (formats.has('epub') && ext === '.svg') {
+    // Leanpub's SVG validator requires an explicit MIME type on style elements.
+    epubBytes = Buffer.from(bytes.toString('utf8').replace(/<style\b([^>]*)>/g, (tag, attributes) =>
+      /(?:^|\s)type\s*=/.test(attributes) ? tag : `<style type="text/css"${attributes}>`
+    ));
+  } else if (usePng) {
+    epubBytes = await sharp(bytes).png().toBuffer();
+  }
+  return {
+    href: `images/image-${index}${usePng ? '.png' : ext}`,
+    mime: usePng ? 'image/png' : mime,
+    bytes: epubBytes,
+    pdfSrc: formats.has('pdf') ? dataUrl(bytes, mime) : '',
+  };
 }
 
-async function generateFormats() {
-  await fs.ensureDir(OUTPUT_DIR);
-  // La portada vive en scripts/assets (no en public/): no debe desplegarse como asset público.
-  const coverRelativePath = 'assets/book-cover.jpg';
-  const coverAbsolutePath = path.join(process.cwd(), 'scripts', coverRelativePath);
-  const coverDataUrl = await imageToBase64(coverAbsolutePath);
-  const coverFileUrl = pathToFileURL(coverAbsolutePath).href;
+async function readTips(lang) {
+  const directory = new URL(`tips/${lang}/`, content);
+  const files = (await readdir(directory)).filter(file => file.endsWith('.md'));
+  const tips = await Promise.all(files.map(async file => {
+    const { data, content: body } = matter(await readFile(new URL(file, directory), 'utf8'));
+    if (!authorFiles.has(data.author)) {
+      authorFiles.set(data.author, readFile(new URL(`authors/${data.author}.json`, content), 'utf8').then(JSON.parse));
+    }
+    const author = await authorFiles.get(data.author);
+    return { ...data, author: author.name, body };
+  }));
+  tips.sort((a, b) => Number(a.id) - Number(b.id));
+  if (tips.length !== 100 || tips.some(({ id }, i) => Number(id) !== i + 1)) {
+    throw new Error(`Expected tips 1–100 in the ${lang} edition`);
+  }
+  return tips;
+}
 
-  const highlighter = await createHighlighter({
-    themes: ['github-light'],
-    langs: [
-      'javascript', 'typescript', 'jsx', 'tsx',
-      'html', 'css', 'json', 'bash', 'sh',
-      'python', 'rust', 'go', 'php', 'ruby',
-      'sql', 'yaml', 'xml', 'markdown', 'astro',
-      'svelte', 'c'
-    ]
-  });
+const editions = await Promise.all([...languages].map(async lang => ({
+  lang,
+  tips: await readTips(lang),
+})));
+const fenceLanguage = lang => (lang ?? '').trim().split(/\s+/, 1)[0];
+const codeLanguages = [...new Set(editions.flatMap(({ tips }) => tips.flatMap(({ body }) =>
+  [...body.matchAll(/^\s*(?:`{3,}|~{3,})\s*([^\s`~]+)[^\n]*$/gm)].map(match => match[1])
+)))];
+const highlighter = await createHighlighter({
+  themes: ['github-light'],
+  langs: codeLanguages.filter(lang => Object.hasOwn(bundledLanguages, lang)),
+});
+const loadedLanguages = new Set(highlighter.getLoadedLanguages());
 
-  const loadedLangs = new Set(highlighter.getLoadedLanguages());
-
-  marked.use({
-    async: true,
+function renderChapters(lang, tips) {
+  const book = books[lang];
+  const images = new Set();
+  const parser = new Marked({
     renderer: {
-      code({ text, lang }) {
-        const language = lang && loadedLangs.has(lang) ? lang : 'text';
+      code({ text, lang: info }) {
+        const language = fenceLanguage(info);
         return highlighter.codeToHtml(text, {
-          lang: language,
-          theme: 'github-light'
+          lang: loadedLanguages.has(language) ? language : 'text',
+          theme: 'github-light',
         });
-      }
-    }
+      },
+      image({ href, text, title }) {
+        images.add(href);
+        return `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}"${title ? ` title="${escapeHtml(title)}"` : ''} />`;
+      },
+      link({ href, title, tokens }) {
+        const target = href.startsWith('/') ? new URL(href, book.url).href : href;
+        return `<a href="${escapeHtml(target)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${this.parser.parseInline(tokens)}</a>`;
+      },
+      br: () => '<br />',
+      hr: () => '<hr />\n',
+    },
   });
-
-  for (const lang of LANGUAGES) {
-    console.log(`Processing language: ${lang}`);
-    
-    // Find all tips for this language
-    const langDir = path.join(CONTENT_PATH, lang);
-    let files = await glob(`${langDir}/*.md`);
-    
-    // If no files in lang directory, check root for 'es'
-    if (files.length === 0 && lang === 'es') {
-      files = await glob(`${CONTENT_PATH}/*.md`);
-    }
-    
-    const tips = [];
-    for (const file of files) {
-      if ((await fs.stat(file)).isDirectory()) continue;
-      const fileContent = await fs.readFile(file, 'utf-8');
-      const { data, content: body } = matter(fileContent);
-      const author = await getAuthor(data.author);
-      
-      const html = await marked.parse(body);
-      const publicPath = path.join(process.cwd(), 'public');
-      
-      let fixedHtml = html;
-
-      // For SVG diagrams, inline the SVG and invert to light mode for PDF/EPUB
-      const svgImgTags = [...html.matchAll(/<img\s+[^>]*src="\/([^"]+\.svg)"[^>]*>/g)];
-      for (const match of svgImgTags) {
-        const relativePath = match[1];
-        const absolutePath = path.join(publicPath, relativePath);
-        try {
-          const svgContent = await fs.readFile(absolutePath, 'utf-8');
-          const isDiagram = relativePath.includes('images/diagrams/');
-          const style = isDiagram ? ' style="filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.05)"' : '';
-          const svgWithStyle = isDiagram
-            ? svgContent.replace('<svg ', `<svg${style} `)
-            : svgContent;
-          fixedHtml = fixedHtml.replace(match[0], `<div class="diagram">${svgWithStyle}</div>`);
-        } catch { /* skip missing SVGs */ }
-      }
-
-      // For bitmap images, convert to base64 data URLs
-      const imgMatches = fixedHtml.matchAll(/src="\/([^"]+)"/g);
-      for (const match of imgMatches) {
-        const relativePath = match[1];
-        const absolutePath = path.join(publicPath, relativePath);
-        const base64 = await imageToBase64(absolutePath);
-        if (base64) {
-          fixedHtml = fixedHtml.replace(match[0], `src="${base64}"`);
-        }
-      }
-
-      tips.push({
-        id: data.id,
-        title: data.title,
-        author: author.name,
-        category: data.category,
-        content: body,
-        html: fixedHtml,
-        slug: path.basename(file, '.md')
-      });
-    }
-
-    // Sort tips by ID
-    tips.sort((a, b) => Number(a.id) - Number(b.id));
-
-    if (tips.length === 0) {
-      console.warn(`No tips found for language: ${lang}`);
-      continue;
-    }
-
-    const introHtml = lang === 'es'
-      ? `
-        <h2>¿Por qué este libro?</h2>
-        <p>Este libro nace de la necesidad de recopilar y modernizar consejos fundamentales para programadores. Está inspirado en la obra colectiva <strong>"97 Things Every Programmer Should Know"</strong>, actualizando su espíritu con las lecciones más relevantes del desarrollo moderno.</p>
-        <p>El objetivo es ofrecer una hoja de ruta de conocimientos que trascienden lenguajes de programación y frameworks específicos. Consejos que serán igual de válidos hoy que dentro de diez años.</p>
-
-        <h2>¿Qué encontrarás aquí?</h2>
-        <p>Esto no es solo una lista de consejos; es una herramienta para:</p>
-        <ul>
-          <li><strong>Reflexionar</strong> sobre la práctica diaria de la programación.</li>
-          <li><strong>Descubrir</strong> principios de diseño y arquitectura que a menudo se pasan por alto.</li>
-          <li><strong>Interiorizar</strong> conceptos que te harán mejor profesional, un consejo a la vez.</li>
-        </ul>
-
-        <h2>Programación en la era de la IA</h2>
-        <p>Vivimos en una época donde la Inteligencia Artificial puede generar código en segundos. Sin embargo, esto hace que <strong>tener unas bases sólidas sea más importante que nunca</strong>.</p>
-        <blockquote><p><em>¿Por qué? Porque la IA es una herramienta, no un sustituto del criterio profesional.</em></p></blockquote>
-        <p>Entender el "por qué" detrás del código, saber cuándo una solución es escalable, detectar olores en el código y aplicar principios de diseño robustos es lo que permite a un programador guiar a la IA, en lugar de ser guiado por ella.</p>
-        <p><strong>Las bases son el cimiento que te permite discernir si lo que la IA genera es realmente la mejor solución para tu problema.</strong></p>
-      `
-      : `
-        <h2>Why this book?</h2>
-        <p>This book was born out of the need to collect and modernize fundamental advice for programmers. It is inspired by the collective work <strong>"97 Things Every Programmer Should Know"</strong>, updating its spirit with the most relevant lessons from modern development.</p>
-        <p>The goal is to offer a roadmap of knowledge that transcends specific programming languages and frameworks. Tips that will be just as valid today as they will be in ten years.</p>
-
-        <h2>What will you find here?</h2>
-        <p>This is not just a list of advice; it is a tool to:</p>
-        <ul>
-          <li><strong>Reflect</strong> on the daily practice of programming.</li>
-          <li><strong>Discover</strong> design and architecture principles that are often overlooked.</li>
-          <li><strong>Internalize</strong> concepts that will make you a better professional, one tip at a time.</li>
-        </ul>
-
-        <h2>Programming in the AI era</h2>
-        <p>We live in an era where Artificial Intelligence can generate code in seconds. However, this makes <strong>having solid foundations more important than ever</strong>.</p>
-        <blockquote><p><em>Why? Because AI is a tool, not a substitute for professional judgment.</em></p></blockquote>
-        <p>Understanding the "why" behind the code, knowing when a solution is scalable, detecting code smells, and applying robust design principles is what allows a programmer to guide the AI, rather than being guided by it.</p>
-        <p><strong>Foundations are the basis that allow you to discern if what the AI generates is really the best solution for your problem.</strong></p>
-      `;
-
-    const introTitle = lang === 'es' ? 'Introducción' : 'Introduction';
-
-    // 1. Generate EPUB
-    const epubOptions = {
-      title: lang === 'es' ? '100 cosas que todo programador debería saber' : '100 things every programmer should know',
-      author: '100cosas.dev',
-      publisher: '100cosas.dev',
-      cover: coverAbsolutePath,
-      customOpfTemplatePath: path.join(process.cwd(), EPUB_OPF_TEMPLATE_PATH),
-      content: [
-        {
-          title: '',
-          filename: 'cover',
-          excludeFromToc: true,
-          beforeToc: true,
-          data: `<div class="epub-cover-page"><img src="${coverFileUrl}" alt="${lang === 'es' ? 'Portada del libro 100 cosas que todo programador debería saber' : 'Cover of the book 100 things every programmer should know'}" style="display:block;width:100%;height:100vh;object-fit:cover;margin:0;padding:0;" /></div>`
-        },
-        {
-          title: introTitle,
-          data: introHtml
-        },
-        ...tips.map(tip => ({
-          title: tip.title,
-          data: `<p><em>${lang === 'es' ? 'Por' : 'By'} ${tip.author} - ${tip.category}</em></p>${tip.html}`
-        }))
-      ]
-    };
-
-    const epubPath = path.join(OUTPUT_DIR, `100cosas-${lang}.epub`);
-    try {
-      await new Epub(epubOptions, epubPath).promise;
-      console.log(`✓ EPUB generated: ${epubPath}`);
-    } catch (err) {
-      console.error(`✗ Error generating EPUB for ${lang}:`, err);
-    }
-
-    // 2. Generate PDF using Puppeteer
-    const pdfPath = path.join(OUTPUT_DIR, `100cosas-${lang}.pdf`);
-    const browser = await puppeteer.launch({ headless: true });
-    const page = await browser.newPage();
-    
-    const fullHtml = `
-      <!DOCTYPE html>
-      <html lang="${lang}">
-      <head>
-        <meta charset="UTF-8">
-        <style>
-          @page { size: A4; margin: 0; }
-          html, body { width: 100%; min-height: 100%; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #333; background: #000; margin: 0; padding: 0; }
-          .book-content { width: 100%; min-height: 100vh; background: #fff; padding: 2cm 0; box-sizing: border-box; }
-          .tip { max-width: 800px; margin: 0 auto; padding: 0 2cm; box-sizing: border-box; }
-          h1 { color: #000; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 40px; }
-          h2 { color: #444; margin-top: 30px; }
-          .tip-meta { color: #666; font-style: italic; margin-bottom: 20px; }
-          .page-break { page-break-after: always; }
-          pre { padding: 15px; border-radius: 5px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 14px; border: 1px solid #eee; }
-          code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
-          :not(pre) > code { background: #f4f4f4; padding: 2px 4px; border-radius: 3px; font-size: 0.9em; }
-          blockquote { border-left: 4px solid #ddd; padding-left: 20px; margin-left: 0; color: #666; font-style: italic; }
-          .tip + .tip { break-before: page; }
-          .title-page { break-after: page; page-break-after: always; position: relative; width: 211mm; height: 297mm; margin: 0; padding: 0; background: #000; overflow: hidden; }
-          .cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.01); transform-origin: center; margin: 0; border-radius: 0; box-shadow: none; }
-          img { max-width: 100%; height: auto; display: block; margin: 1rem auto; }
-          .diagram { text-align: center; margin: 1.5rem auto; border-radius: 8px; overflow: hidden; }
-          .diagram svg { max-width: 100%; height: auto; display: block; filter: invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.05); }
-        </style>
-      </head>
-      <body>
-        <div class="title-page">
-          ${coverDataUrl ? `<img class="cover-image" src="${coverDataUrl}" alt="${lang === 'es' ? 'Portada del libro 100 cosas que todo programador debería saber' : 'Cover of the book 100 things every programmer should know'}" />` : `<h1 style="border: none; font-size: 42px;">${lang === 'es' ? '100 cosas que todo programador debería saber' : '100 things every programmer should know'}</h1>`}
-        </div>
-        <div class="book-content">
-          <div class="tip">
-            <h1 style="font-size: 32px;">${lang === 'es' ? 'Introducción' : 'Introduction'}</h1>
-            ${introHtml}
-          </div>
-          ${tips.map(tip => `
-            <div class="tip">
-              <h1>${tip.title}</h1>
-              <div class="tip-meta">Por ${tip.author} - ${tip.category}</div>
-              ${tip.html}
-            </div>
-          `).join('')}
-        </div>
-      </body>
-      </html>
-    `;
-
-    await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
-    await page.pdf({
-      path: pdfPath,
-      format: 'A4',
-      margin: { top: '0', right: '0', bottom: '0', left: '0' },
-      printBackground: true
-    });
-
-    await browser.close();
-    console.log(`✓ PDF generated: ${pdfPath}`);
-  }
+  const chapters = [{
+    id: 'intro',
+    title: book.intro,
+    html: `${bookIntroduction(lang)}
+<p><a href="${book.url}">100cosas.dev</a> · ${book.license} <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p>`,
+  }, ...tips.map(tip => ({
+    id: `tip-${tip.id}`,
+    title: `${tip.id}. ${tip.title}`,
+    html: `<p class="meta">${book.inspiredBy} ${escapeHtml(tip.author)} · ${escapeHtml(tip.category)}</p>${parser.parse(tip.body)}`,
+  }))];
+  return { chapters, images };
 }
 
-generateFormats().catch(console.error);
+async function prepareEdition({ lang, tips }) {
+  const { chapters, images } = renderChapters(lang, tips);
+  const resources = new Map(await Promise.all([...images].map(async src => {
+    if (!imageCache.has(src)) imageCache.set(src, loadImage(src, imageCache.size + 1));
+    return [escapeHtml(src), await imageCache.get(src)];
+  })));
+  function chaptersFor(format) {
+    return chapters.map(chapter => ({
+      ...chapter,
+      html: chapter.html.replace(/(<img\s+src=")([^"]+)"/g, (_, prefix, src) => {
+        const image = resources.get(src);
+        if (!image) throw new Error(`Unresolved book image: ${src}`);
+        return `${prefix}${format === 'epub' ? image.href : image.pdfSrc}"`;
+      }),
+    }));
+  }
+  return { lang, chaptersFor, images: [...resources.values()] };
+}
+
+await mkdir(dist, { recursive: true });
+const staging = await mkdtemp(join(dist, '.book-export-'));
+let browser;
+try {
+  const prepared = await Promise.all(editions.map(prepareEdition));
+  if (formats.has('pdf')) {
+    const { default: puppeteer } = await import('puppeteer');
+    browser = await puppeteer.launch({ headless: 'shell' });
+  }
+  const page = await browser?.newPage();
+  const files = [];
+  for (const { lang, chaptersFor, images } of prepared) {
+    const book = books[lang];
+    const cover = await readFile(new URL(`./assets/${book.coverFile}`, import.meta.url));
+    for (const format of formats) {
+      const filename = `100cosas-${lang}.${format}`;
+      const path = join(staging, filename);
+      const chapters = chaptersFor(format);
+      if (format === 'epub') {
+        await writeFile(path, buildEpub({ lang, book, cover, chapters, images }));
+      } else {
+        await page.setContent(pdfDocument(lang, book, dataUrl(cover, 'image/jpeg'), chapters));
+        await page.pdf({ path, preferCSSPageSize: true, printBackground: true, outline: true, tagged: true });
+      }
+      files.push(filename);
+    }
+  }
+  for (const file of files) {
+    await rename(join(staging, file), join(dist, file));
+    console.log(`Generated ${join(dist, file)}`);
+  }
+} finally {
+  highlighter.dispose();
+  try {
+    await browser?.close();
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}

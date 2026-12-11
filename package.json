@@ -14,25 +14,26 @@
     "export": "node scripts/generate-formats.mjs",
     "generate:og": "node scripts/generate-og-image.mjs",
     "generate:og-tips": "node scripts/generate-og-tips.mjs",
-    "generate-types": "wrangler types"
+    "generate-types": "cf workers types",
+    "deploy": "node scripts/generate-author-thumbs.mjs && node scripts/generate-og-tips.mjs && cf deploy"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.8",
+    "@astrojs/cloudflare": "15.0.0",
     "@astrojs/mdx": "8.1.6",
     "@astrojs/sitemap": "3.7.5",
     "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/typography": "0.5.20",
     "@tailwindcss/vite": "4.3.5",
-    "astro": "7.4.12",
+    "astro": "7.5.1",
     "satori": "0.63.2",
     "sharp": "0.35.5",
-    "tailwindcss": "4.3.5",
-    "wrangler": "4.164.0"
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "epub-gen": "0.1.0",
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
+    "fflate": "0.8.3",
     "fs-extra": "11.4.1",
-    "glob": "14.0.6",
     "gray-matter": "4.0.3",
     "marked": "18.2.1",
     "puppeteer": "25.18.1",

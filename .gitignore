@@ -30,3 +30,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/
