@@ -16,7 +16,7 @@ Built with [Astro](https://astro.build), [Tailwind CSS](https://tailwindcss.com)
 - **Framework:** [Astro](https://astro.build)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com)
 - **Content Management:** Astro Content Collections
-- **Deployment:** Vercel / Netlify (or any static hosting)
+- **Deployment** via Cloudflare Workers Builds
 
 ## 🚀 Getting Started
 
@@ -41,6 +41,12 @@ To run the project locally, follow these steps:
    pnpm dev
    ```
    Open [http://localhost:4321](http://localhost:4321) in your browser.
+
+## Production deployment
+
+Cloudflare Workers Builds watches `main`. It runs `pnpm run build` and then `pnpm exec cf deploy --prebuilt` to publish the output from `.cloudflare/output`. Worker settings live in `cloudflare.config.ts`.
+
+To check the same build locally without publishing it, run `pnpm run build` followed by `pnpm exec cf deploy --prebuilt --dry-run`.
 
 ## Book downloads
 
