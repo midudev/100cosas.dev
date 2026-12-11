@@ -1,7 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro"
 import Navbar from "./Navbar.astro"
-import PixelBackdrop from "./PixelBackdrop.astro"
 import Hero from "./Hero.astro"
 import FilterBar from "./FilterBar.astro"
 import TipCard from "./TipCard.astro"
@@ -87,7 +86,6 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
 >
   <script type="application/ld+json" set:html={JSON.stringify(collectionJsonLd)} />
 
-  <PixelBackdrop />
   <Navbar total={sortedTips.length} showSearch alternateUrl={alternateUrl} />
 
   <main
@@ -216,7 +214,7 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
     const summaryCategory = searchSummary && $("[data-search-category]", searchSummary)
 
     const applyFilters = () => {
-      const activeButton = $('.filter-btn[data-active="true"]')
+      const activeButton = $('.filter-btn[aria-pressed="true"]')
       const activeFilter = activeButton?.dataset.filter || "all"
       const query = normalizeSearchText(searchInput.value || "")
       const isSearching = query.length > 0
@@ -262,12 +260,9 @@ const allTips = Array.from({ length: 100 }, (_, i) => {
       if (!button) return
 
       $$(".filter-btn", filterContainer).forEach((btn) => {
-        btn.setAttribute("data-active", "false")
-        btn.setAttribute("aria-pressed", "false")
+        btn.setAttribute("aria-pressed", String(btn === button))
       })
 
-      button.setAttribute("data-active", "true")
-      button.setAttribute("aria-pressed", "true")
       applyFilters()
     })
 

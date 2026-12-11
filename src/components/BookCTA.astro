@@ -6,38 +6,99 @@ import books from "../data/books.json"
 
 const lang = (Astro.currentLocale || "es") as "es" | "en"
 const t = useTranslations(lang)
-
-const pdfUrl = `/100cosas-${lang}.pdf`
-const epubUrl = `/100cosas-${lang}.epub`
 ---
 
-<div>
-  <p class="eyebrow mb-3">{t("book.download")}</p>
-  <div class="flex flex-wrap gap-2">
-    <a
-      href={pdfUrl}
-      download
-      title={t("book.format_pdf_desc")}
-      class="book-btn group inline-flex items-center gap-2 rounded-full bg-fg text-bg px-4 py-2 text-[13px] font-medium hover:opacity-85 transition-opacity"
-    >
-      {t("book.format_pdf")}
-      <DownloadIcon class="size-3.5 transition-transform group-hover:translate-y-0.5" />
-    </a>
-    <a
-      href={epubUrl}
-      download
-      title={t("book.format_epub_desc")}
-      class="book-btn group inline-flex items-center gap-2 rounded-full border border-line-strong text-fg px-4 py-2 text-[13px] font-medium hover:bg-surface transition-colors"
-    >
-      {t("book.format_epub")}
-      <DownloadIcon class="size-3.5 transition-transform group-hover:translate-y-0.5" />
-    </a>
-    <a
-      href={books[lang].leanpub}
-      class="book-btn group inline-flex items-center gap-2 rounded-full border border-line-strong text-fg px-4 py-2 text-[13px] font-medium hover:bg-surface transition-colors"
-    >
-      Leanpub
-      <ArrowUpRightIcon class="size-3.5" />
-    </a>
-  </div>
+<div class="downloads" role="group" aria-label={t("book.download")}>
+  <a
+    href={`/100cosas-${lang}.pdf`}
+    download
+    title={t("book.format_pdf_desc")}
+    class="primary"
+  >
+    <DownloadIcon />
+    <span class="max-[30rem]:hidden">{t("book.download_pdf")}</span>
+    <span class="min-[30rem]:hidden">{t("book.pdf_free")}</span>
+  </a>
+  <a
+    href={`/100cosas-${lang}.epub`}
+    download
+    title={t("book.format_epub_desc")}
+  >
+    <DownloadIcon />
+    {t("book.format_epub")}
+  </a>
+  <a href={books[lang].leanpub} class="leanpub">
+    Leanpub <ArrowUpRightIcon />
+  </a>
 </div>
+
+<style>
+  .downloads {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding-inline: 1.25rem;
+    border-radius: 99px;
+    color: var(--text);
+    border: 1px solid var(--border-hover);
+    transition: color 180ms, background 180ms, border-color 180ms;
+  }
+
+  a:hover {
+    background: var(--surface-2);
+    border-color: var(--text-muted);
+  }
+
+  .primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: transparent;
+  }
+
+  .primary:hover {
+    background: var(--text);
+    border-color: transparent;
+  }
+
+  .leanpub {
+    padding-inline: 0.75rem;
+    color: var(--text-dim);
+    border: none;
+  }
+
+  .leanpub:hover {
+    background: transparent;
+    color: var(--text);
+  }
+
+  a :global(svg) {
+    width: 1rem;
+    height: 1rem;
+    transition: transform 180ms ease;
+  }
+
+  a:hover :global(svg) { transform: translateY(2px); }
+  .leanpub:hover :global(svg) { transform: translate(2px, -2px); }
+
+  @media (max-width: 28rem) {
+    .downloads { gap: 0.375rem; font-size: 0.75rem; }
+    a { padding-inline: 0.875rem; gap: 0.375rem; }
+    .leanpub { padding-inline: 0.375rem; }
+  }
+  @media (max-width: 22rem) {
+    a { padding-inline: 0.625rem; gap: 0.25rem; }
+    .leanpub { padding-inline: 0.25rem; }
+    a :global(svg) { width: 0.875rem; }
+  }
+</style>

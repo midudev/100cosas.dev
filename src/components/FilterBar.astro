@@ -60,6 +60,11 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
 
 <style>
   .filter-scroll {
+    /* El contorno de foco sobresale 5px. Conserva la alineación con la rejilla. */
+    --focus-space: 6px;
+    margin-inline: calc(-1 * var(--focus-space));
+    padding-inline: var(--focus-space);
+    scroll-padding-inline: calc(3rem + var(--focus-space));
     scrollbar-width: none;
     -ms-overflow-style: none;
     --fade-left: 0px;
@@ -136,12 +141,12 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
     container.dataset.scrollEnhanced = "true"
 
     const bar = container.closest(".filter-bar")
+    if (!bar) return
     const controller = new AbortController()
     const { signal } = controller
     document.addEventListener("astro:before-swap", () => controller.abort(), { once: true })
 
     const updateFades = () => {
-      if (!(bar instanceof HTMLElement)) return
       const maxScroll = container.scrollWidth - container.clientWidth
       bar.classList.toggle("can-scroll-left", container.scrollLeft > 1)
       bar.classList.toggle(
@@ -154,6 +159,11 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
     let startX = 0
     let startScrollLeft = 0
     let moved = false
+
+    // Al tabular, el navegador puede dejar parte del botón fuera de la barra.
+    container.addEventListener("focusin", () => {
+      container.querySelector(":focus-visible")?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    })
 
     container.addEventListener(
       "wheel",
@@ -199,21 +209,13 @@ const allToDisplay = [...displayedCategories, ...otherCategories]
 
     container.addEventListener("scroll", updateFades, { passive: true })
 
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateFades)
-      observer.observe(container)
-      signal.addEventListener("abort", () => observer.disconnect())
-    } else {
-      window.addEventListener("resize", updateFades, { signal })
-    }
+    const observer = new ResizeObserver(updateFades)
+    observer.observe(container)
+    signal.addEventListener("abort", () => observer.disconnect())
 
     // Recompute once web fonts have loaded: font swaps change text width
     // (and therefore scrollWidth) without triggering a container resize.
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(updateFades)
-    }
-
-    updateFades()
+    document.fonts.ready.then(updateFades)
   }
 
   document.addEventListener("astro:page-load", initFilterScroll)

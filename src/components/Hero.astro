@@ -1,6 +1,7 @@
 ---
 import { useTranslations } from "../i18n/utils"
 import BookCTA from "./BookCTA.astro"
+import OpenBook from "./OpenBook.astro"
 
 interface Props {
   tipsCount: number
@@ -10,31 +11,126 @@ interface Props {
 const { tipsCount, authorsCount } = Astro.props
 const lang = (Astro.currentLocale || "es") as "es" | "en"
 const t = useTranslations(lang)
+const portraits = ["guido-van-rossum", "margaret-hamilton", "linus-torvalds", "ada-lovelace"]
 ---
 
-<header class="hero grid gap-10 lg:gap-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end pt-14 md:pt-24 pb-14 md:pb-20">
-  <div>
-    <h1 class="font-serif font-normal text-fg text-[2.6rem] sm:text-6xl lg:text-[5.5rem] leading-[1.02] tracking-[-0.03em] text-balance">
-      <span class="font-pixel text-accent tracking-normal text-[0.92em]">100</span>
-      {t("hero.headline_pre")} <em class="italic">{t("hero.headline_accent")}</em>
-      {t("hero.headline_post")}
-    </h1>
+<header class="hero">
+  <div class="edition">
+    <div class="portraits" aria-hidden="true">
+      {portraits.map((author) => (
+        <img src={`/authors/thumbs/${author}.webp`} width="26" height="26" alt="" decoding="async" />
+      ))}
+    </div>
+    <span>{tipsCount} {t("hero.stats_tips")}</span>
+    <span class="text-fg-muted" aria-hidden="true">/</span>
+    <span>{authorsCount} {t("hero.stats_authors")}</span>
   </div>
 
-  <div class="lg:pb-2">
-    <p class="font-serif text-lg md:text-xl leading-snug text-fg-dim text-balance mb-7">
-      {t("hero.title")} {t("hero.subtitle")}
-    </p>
-    <BookCTA />
-    <dl class="mt-8 pt-5 border-t border-line flex gap-8 text-[12px]">
-      <div>
-        <dt class="sr-only">{t("hero.stats_tips")}</dt>
-        <dd><span class="font-serif text-2xl text-fg tabular-nums">{tipsCount}</span> <span class="text-fg-muted">{t("hero.stats_tips")}</span></dd>
-      </div>
-      <div>
-        <dt class="sr-only">{t("hero.stats_authors")}</dt>
-        <dd><span class="font-serif text-2xl text-fg tabular-nums">{authorsCount}</span> <span class="text-fg-muted">{t("hero.stats_authors")}</span></dd>
-      </div>
-    </dl>
+  <h1 class="font-serif font-normal text-fg">
+    <span class="font-pixel text-accent">100</span> {t("hero.headline_pre")}
+    <em>{t("hero.headline_accent")}</em> {t("hero.headline_post")}
+  </h1>
+  <p class="subtitle font-serif text-fg-dim">
+    {t("hero.title")} {t("hero.subtitle")}
+  </p>
+  <BookCTA />
+  <div class="illustration" aria-hidden="true">
+    <OpenBook />
   </div>
 </header>
+
+<style>
+  .hero {
+    position: relative;
+    padding-block: clamp(2.5rem, 4.5vw, 3.5rem);
+  }
+
+  .edition, .portraits {
+    display: flex;
+    align-items: center;
+  }
+
+  .edition {
+    gap: 0.8rem;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+  }
+
+  .portraits {
+    padding-left: 0.4rem;
+  }
+
+  .portraits img {
+    width: 1.75rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    margin-left: -0.4rem;
+    background: var(--surface-2);
+    filter: grayscale(1);
+  }
+
+  h1 {
+    font-size: clamp(2.375rem, 11.7vw, 4.5rem);
+    line-height: 0.99;
+    letter-spacing: -0.035em;
+    max-width: 7.8em;
+    text-wrap: balance;
+    margin-block: 1.625rem 0.875rem;
+  }
+
+  h1 .font-pixel {
+    font-size: 0.9em;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+    line-height: 1.4;
+    margin-bottom: 1.625rem;
+    text-wrap: balance;
+  }
+
+  .illustration {
+    position: absolute;
+    top: 1.35rem;
+    right: 0;
+    width: min(32%, 8.5rem);
+    isolation: isolate;
+    pointer-events: none;
+  }
+
+  .illustration::before {
+    content: "";
+    position: absolute;
+    inset: -15% -3%;
+    background: radial-gradient(ellipse, var(--accent-dim), transparent 68%);
+    z-index: -1;
+  }
+
+  @media (max-width: 47.99rem) {
+    .hero { padding-top: 2rem; }
+    .edition { flex-wrap: wrap; gap: 0.5rem; font-size: 0.6875rem; }
+    .portraits { width: 100%; }
+    h1 { margin-top: 2rem; }
+  }
+
+  @media (min-width: 48rem) {
+    h1 {
+      font-size: min(7vw, 5.25rem);
+    }
+
+    .illustration {
+      top: 50%;
+      width: 42%;
+      transform: translateY(-50%);
+      transition: translate 350ms ease;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .hero:has(a:is(:hover, :focus-visible)) .illustration {
+        translate: 0 -0.5rem;
+      }
+    }
+  }
+</style>

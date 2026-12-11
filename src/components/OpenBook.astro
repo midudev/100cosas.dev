@@ -1,0 +1,100 @@
+---
+// Proyección oblicua: el canto del fondo repite la curva del delantero.
+// Cada hoja comparte el lomo y se curva un poco más que la anterior.
+function sheet(side: -1 | 1, t: number) {
+  const lift = t ** 1.55
+  const point = (x: number, y: number) =>
+    [Math.round(side * x), Math.round(y + side * x * 0.21)]
+  const a = point(0, -15 * t)
+  const [b, c, d] = side < 0
+    ? [point(42 - lift * 10, -24 - 95 * lift), point(109, -7 - 94 * lift), point(182 - 20 * lift, -9 - 62 * lift)]
+    : [point(42 + lift * 19, -24 - 54 * lift), point(110, -7 - 72 * lift), point(182 - 9 * lift, -9 - 36 * lift)]
+  const back = ([x, y]: number[]) => [x + 80, y - 122]
+
+  return `M${a}C${b} ${c} ${d}l80-122C${back(c)} ${back(b)} ${back(a)}Z`
+}
+
+const pages = Array.from({ length: 16 }, (_, i) => i / 15)
+const code = [
+  "18 6 30 6 24", "12 6 36 7 21", "22 7 13 7 42", "9", "",
+  "18 7 16 7 47", "30 7 17 6 24", "17 6 35", "9",
+]
+---
+
+<svg viewBox="0 0 500 360" fill="none" focusable="false" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="book-paper">
+      <stop stop-color="var(--paper-edge)" />
+      <stop offset=".44" stop-color="var(--paper)" />
+      <stop offset="1" stop-color="var(--crease)" />
+    </linearGradient>
+    <linearGradient id="book-verso" href="#book-paper" x1="1" x2="0" />
+    <linearGradient id="book-ink" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="var(--shine)" />
+      <stop offset="1" stop-color="var(--ink)" />
+    </linearGradient>
+    <linearGradient id="book-ribbon" x1="0" y1="0" x2=".25" y2="1">
+      <stop stop-color="var(--ink)" />
+      <stop offset=".6" stop-color="var(--accent)" />
+      <stop offset=".72" stop-color="var(--shine)" />
+      <stop offset=".8" stop-color="var(--ink)" />
+      <stop offset="1" stop-color="var(--accent)" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(210 276)">
+    <path d="M-194-45l80-122 185 40q12 11 22 5l182 40-80 122-182-38q-13 9-27-6Z"
+      fill="var(--ink)" stroke="var(--ink)" stroke-width="5" />
+    <path d="M-194-48l80-122 185 40q12 11 22 5l182 40-80 122-182-38q-13 9-27-6Z"
+      stroke="var(--shine)" fill="var(--crease)" stroke-width="1.5" />
+
+    {([-1, 1] as const).map((side) => (
+      <g class="leaves" stroke="url(#book-ink)" fill={side < 0 ? "url(#book-paper)" : "url(#book-verso)"}>
+        {pages.map(t => <path d={sheet(side, t)} />)}
+      </g>
+    ))}
+
+    <g stroke="var(--shine)" stroke-linecap="round">
+      <path d="M-21-14l-20 14 20 14m42-28 20 14-20 14M5-22-5 22"
+        transform="matrix(1 .19 -.38 1 -52 -161)" stroke-width="4.5" />
+      <g opacity=".65" stroke-width="2.4">
+        {code.map((dash, i) => dash && (
+          <path
+            d="M46-41C81-52 120-41 161-17"
+            transform={`translate(${64 - 6 * i} ${-98 + 9 * i})`}
+            stroke-dasharray={`${dash} 200`}
+            stroke-dashoffset={[1, 2, 6, 7].includes(i) ? -15 : 0}
+          />
+        ))}
+      </g>
+    </g>
+    <path d="M0-15C-10-2-12 29-38 49l18-3 9 13C9 31 7 0 11-22L90-143l-10 6Z"
+      fill="url(#book-ribbon)" />
+  </g>
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    --paper: #153855;
+    --paper-edge: #286993;
+    --crease: #081522;
+    --ink: #1687c1;
+    --shine: #b4e8ff;
+  }
+
+  :global(:root[data-theme="light"]) svg {
+    --paper: #ecf7fb;
+    --paper-edge: #c4e7f7;
+    --crease: #83b9d1;
+    --ink: #0a6399;
+    --shine: #287baa;
+  }
+
+  @media (max-width: 47.99rem) {
+    .leaves { stroke-width: 2px; }
+    .leaves path:nth-child(even):not(:last-child) { display: none; }
+  }
+</style>

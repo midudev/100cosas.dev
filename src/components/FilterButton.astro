@@ -11,7 +11,6 @@ const { active = false, filter } = Astro.props
   type="button"
   class="filter-btn"
   data-filter={filter}
-  data-active={active ? "true" : "false"}
   aria-pressed={active ? "true" : "false"}
 >
   <slot />
@@ -35,7 +34,7 @@ const { active = false, filter } = Astro.props
     background: var(--surface);
   }
 
-  .filter-btn[data-active="true"] {
+  .filter-btn[aria-pressed="true"] {
     color: var(--bg);
     background: var(--text);
   }
