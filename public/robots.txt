@@ -8,22 +8,6 @@ Disallow: /en/search-index.json
 
 Sitemap: https://100cosas.dev/sitemap-index.xml
 
-# Bloquear bots de IA que consumen recursos sin aportar tráfico
-User-agent: GPTBot
-Disallow: /
-
-User-agent: ChatGPT-User
-Disallow: /
-
-User-agent: CCBot
-Disallow: /
-
-User-agent: anthropic-ai
-Disallow: /
-
-User-agent: Google-Extended
-Disallow: /
-
 User-agent: FacebookBot
 Allow: /
 
