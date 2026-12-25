@@ -38,5 +38,13 @@
     "marked": "18.2.1",
     "puppeteer": "25.18.1",
     "shiki": "4.6.0"
+  },
+  "overrides": {
+    "fflate": "0.7.5",
+    "postcss-selector-parser": "6.1.6",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "semver": "7.8.6",
+    "source-map-js": "1.2.4"
   }
 }
