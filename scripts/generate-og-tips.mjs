@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Pre-build script: generates an OG image per tip at public/og/<slug>.jpg.
-// Runs in Node (locally and in the Cloudflare Pages build container),
+// Runs in Bun (locally and in Cloudflare Workers Builds),
 // never inside the Worker runtime, so native modules are fine here.
 
 import {
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import matter from "gray-matter"
 import satori from "satori"
 import { Resvg } from "@resvg/resvg-js"
-import sharp from "sharp"
+import { avatar } from "./avatar.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, "..")
@@ -69,8 +69,7 @@ function listTipFiles(dir) {
 async function getAvatarDataUri(authorId) {
   try {
     const webpBuffer = readFileSync(join(ROOT, `public/authors/${authorId}.webp`))
-    const pngBuffer = await sharp(webpBuffer).resize(80, 80).png().toBuffer()
-    return `data:image/png;base64,${pngBuffer.toString("base64")}`
+    return (await avatar(webpBuffer, 80)).png().dataurl()
   } catch {
     return null
   }
@@ -221,7 +220,7 @@ async function renderToJpeg(markup) {
     ],
   })
   const pngBuffer = new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng()
-  return sharp(pngBuffer).jpeg({ quality: 85 }).toBuffer()
+  return new Bun.Image(pngBuffer).jpeg({ quality: 85, progressive: true }).toBuffer()
 }
 
 function isFresh(outputPath, dependencies) {

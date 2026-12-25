@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +7,7 @@ import {
 } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import sharp from "sharp"
+import { avatar } from "./avatar.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, "..")
@@ -51,10 +51,8 @@ async function main() {
           continue
         }
 
-        await sharp(inputPath)
-          .resize(size, size, { fit: "cover" })
-          .webp({ quality, effort: 4 })
-          .toFile(outputPath)
+        const image = await avatar(inputPath, size)
+        await image.webp({ quality }).write(outputPath)
         generated += 1
       }
     })

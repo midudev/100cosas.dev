@@ -4,7 +4,6 @@ import { parseArgs } from 'node:util';
 import matter from 'gray-matter';
 import { Marked } from 'marked';
 import { bundledLanguages, createHighlighter } from 'shiki';
-import sharp from 'sharp';
 import books from '../src/data/books.json' with { type: 'json' };
 import { bookIntroduction } from './templates/book-introduction.mjs';
 import { buildEpub, escapeHtml } from './templates/book-epub.mjs';
@@ -55,7 +54,7 @@ async function loadImage(src, index) {
       /(?:^|\s)type\s*=/.test(attributes) ? tag : `<style type="text/css"${attributes}>`
     ));
   } else if (usePng) {
-    epubBytes = await sharp(bytes).png().toBuffer();
+    epubBytes = await new Bun.Image(bytes).png().toBuffer();
   }
   return {
     href: `images/image-${index}${usePng ? '.png' : ext}`,
