@@ -58,7 +58,7 @@ const alternateURL = alternateUrl ? new URL(normalizeSitePath(alternateUrl), Ast
 const xDefaultURL = lang === "es" ? canonicalURL : alternateURL
 
 // Determinar título SEO optimizado
-const seoTitle = title.includes("100cosas.dev") ? title : `${title} | 100cosas.dev`
+const seoTitle = title.includes("100cosas.dev") || title.length > 45 ? title : `${title} | 100cosas.dev`
 
 // JSON-LD dinámico según el tipo de página
 const baseJsonLd = {
@@ -155,7 +155,7 @@ const breadcrumbJsonLd = {
     <link rel="canonical" href={canonicalURL} />
 
     <!-- Indexación -->
-    <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
+    <meta name="robots" content={noindex ? (canonicalPath.includes("/autor/") ? "noindex, follow" : "noindex, nofollow") : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
 
     <!-- Temática y Color -->
     <meta name="color-scheme" content="dark light" />

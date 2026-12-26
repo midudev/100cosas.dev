@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
-    "cf": "^1.2.0",
+    "cf": "^1.4.0",
     "fflate": "0.8.3",
     "fs-extra": "11.4.1",
     "gray-matter": "4.0.3",

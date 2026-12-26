@@ -52,6 +52,7 @@ export default defineConfig({
         const pathname = new URL(page).pathname;
 
         // Non-indexable or utility routes
+        if (pathname.includes('/autor/')) return false;
         if (pathname.includes('/404')) return false;
         if (pathname === '/infografias' || pathname === '/infografias/') return false;
         if (pathname.endsWith('search-index.json')) return false;

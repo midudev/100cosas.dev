@@ -32,6 +32,7 @@ const profileUrl = new URL(selfCanonical, Astro.site).href
 
 <Layout
   title={`${name} | ${t('author.title')} | 100cosas.dev`}
+  noindex
   description={authorBio}
   ogType="profile"
   canonical={selfCanonical}
