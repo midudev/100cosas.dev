@@ -29,31 +29,31 @@ To run the project locally, follow these steps:
    ```
 
 2. **Install dependencies:**
-   This project uses `pnpm`. If you don't have it installed, you can get it [here](https://pnpm.io/installation).
+   This project uses `bun`. If you don't have it installed, you can get it [here](https://bun.sh/docs/installation).
 
    ```bash
-   pnpm install
+   bun install
    ```
 
 3. **Run the development server:**
 
    ```bash
-   pnpm dev
+   bun run dev
    ```
    Open [http://localhost:4321](http://localhost:4321) in your browser.
 
 ## Production deployment
 
-Cloudflare Workers Builds watches `main`. It runs `pnpm run build` and then `pnpm exec cf deploy --prebuilt` to publish the output from `.cloudflare/output`. Worker settings live in `cloudflare.config.ts`.
+Cloudflare Workers Builds watches `main`. It runs `bun run build` and then `bunx cf deploy --prebuilt` to publish the output from `.cloudflare/output`. Worker settings live in `cloudflare.config.ts`.
 
-To check the same build locally without publishing it, run `pnpm run build` followed by `pnpm exec cf deploy --prebuilt --dry-run`.
+To check the same build locally without publishing it, run `bun run build` followed by `bunx cf deploy --prebuilt --dry-run`.
 
 ## Book downloads
 
-Run `pnpm export` to regenerate the Spanish and English PDF and EPUB files in `public/`. PDF export uses the Chromium headless shell bundled with Puppeteer. EPUB export runs without Chromium.
+Run `bun run export` to regenerate the Spanish and English PDF and EPUB files in `public/`. PDF export uses the Chromium headless shell bundled with Puppeteer. EPUB export runs without Chromium.
 
 ```bash
-pnpm export --lang es --format epub --output-dir /tmp/100cosas-books
+bun run export --lang es --format epub --output-dir /tmp/100cosas-books
 epubcheck /tmp/100cosas-books/100cosas-es.epub
 ```
 
@@ -78,7 +78,7 @@ We welcome contributions! Whether it's adding a new tip, correcting a translatio
    - If the author isn't already in the project, add their JSON profile to `src/content/authors/`.
    - Add their profile picture (WebP format) to `public/authors/`.
 5. **Verify your changes:**
-   Run `pnpm dev` and check the tip detail page.
+   Run `bun run dev` and check the tip detail page.
 6. **Submit a Pull Request** with a clear description of your changes.
 
 ## 📄 License

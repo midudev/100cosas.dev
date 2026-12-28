@@ -8,6 +8,6 @@ const outputs = directories.map((dir) => ({
   modified: statSync(join(dir, "index.html"), { throwIfNoEntry: false })?.mtimeMs ?? 0,
 }))
 const latest = outputs.sort((a, b) => b.modified - a.modified)[0]
-if (!latest.modified) throw new Error("Run pnpm build before checking the site")
+if (!latest.modified) throw new Error("Run `bun run build` before checking the site")
 
 export const buildOutput = latest.dir

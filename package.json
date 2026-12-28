@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.3",
   "license": "CC-BY-NC-4.0",
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "astro dev",
     "build": "bun scripts/generate-author-thumbs.mjs && bun scripts/generate-og-tips.mjs && astro build",
@@ -39,11 +39,15 @@
     "shiki": "4.6.0"
   },
   "overrides": {
-    "fflate": "0.7.5",
     "postcss-selector-parser": "6.1.6",
     "css-what": "8.1.0",
     "domutils": "4.1.2",
     "semver": "7.8.6",
-    "source-map-js": "1.2.4"
-  }
+    "source-map-js": "1.2.4",
+    "fflate@0.7": "0.7.5",
+    "postcss-selector-parser@6": "6.1.6",
+    "css-what@>=6 <8.1.0": "8.1.0",
+    "domutils@3": "4.1.2"
+  },
+  "trustedDependencies": ["esbuild", "puppeteer", "sharp", "workerd"]
 }
