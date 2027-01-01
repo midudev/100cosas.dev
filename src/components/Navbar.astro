@@ -20,6 +20,8 @@ const lang = (Astro.currentLocale || "es") as "es" | "en"
 const t = useTranslations(lang)
 
 const otherLang = lang === "es" ? "en" : "es"
+// Sin traducción equivalente, el selector lleva a la portada del otro idioma.
+const otherLangUrl = alternateUrl ?? getRelativeLocaleUrl(otherLang, "/")
 const aboutPath = routes[lang].about
 const themeLabel = t("nav.theme")
 const themeLightLabel = t("nav.theme_light")
@@ -49,17 +51,31 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
         <span class="text-[13px] text-fg-dim group-hover:text-fg transition-colors leading-none">cosas.dev</span>
       </a>
 
-      {alternateUrl && (
-        <a
-          href={alternateUrl}
-          hreflang={otherLang}
-          lang={otherLang}
-          aria-label={languages[otherLang]}
-          class="text-[12px] text-fg-muted hover:text-accent transition-colors py-2 px-1 uppercase"
-        >
-          {otherLang}
-        </a>
-      )}
+      <div
+        role="group"
+        aria-label={t("nav.language")}
+        class="flex items-center shrink-0 rounded-full border border-line p-0.5 text-[11px] leading-none uppercase"
+      >
+        {(["es", "en"] as const).map((code) =>
+          code === lang ? (
+            <span aria-current="true" class="rounded-full bg-surface-2 text-fg px-1.5 sm:px-2 py-2">
+              <span aria-hidden="true">{code}</span>
+              <span class="sr-only">{languages[code]}</span>
+            </span>
+          ) : (
+            <a
+              href={otherLangUrl}
+              hreflang={code}
+              lang={code}
+              aria-label={languages[code]}
+              title={languages[code]}
+              class="rounded-full text-fg-dim hover:text-accent transition-colors px-1.5 sm:px-2 py-2"
+            >
+              {code}
+            </a>
+          )
+        )}
+      </div>
 
       {showSearch && (
         <div class="navbar-search hidden md:flex items-center flex-1 max-w-sm mx-auto">
@@ -101,7 +117,7 @@ const switchToDarkLabel = t("nav.theme_switch_to_dark")
 
       <div class="hidden md:flex items-center gap-1 shrink-0 ml-auto">
         <div class="navbar-progress flex items-center gap-2.5 px-2">
-          <div class="w-16 h-[2px] bg-line rounded-full overflow-hidden">
+          <div class="hidden lg:block w-16 h-[2px] bg-line rounded-full overflow-hidden">
             <div
               id="progress-bar"
               class="h-full bg-accent rounded-full w-[0%]"

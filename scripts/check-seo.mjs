@@ -14,6 +14,17 @@ const titles = new Set()
 for (const file of globSync("**/index.html", { cwd: root })) {
   const html = read(file)
   const url = new URL(file.slice(0, -"index.html".length).normalize("NFC"), site).href
+
+  // Every page offers the other language: its translation, or that edition's home.
+  const otherLang = url.startsWith(`${site}/en/`) ? "es" : "en"
+  const switchTo = html.match(new RegExp(`<a href="([^"]+)" hreflang="${otherLang}"`))?.[1]
+  const translation = html.match(new RegExp(`<link rel="alternate" hreflang="${otherLang}" href="([^"]+)"`))?.[1]
+  const otherHome = otherLang === "en" ? `${site}/en/` : `${site}/`
+  const profile = url.match(/\/autor\/(.+)$/)?.[1]
+  const expected = translation ?? (profile ? `${otherHome}autor/${profile}` : otherHome)
+  assert(switchTo, `Missing language switcher: ${url}`)
+  assert.equal(new URL(switchTo, site).href, expected, `Language switcher: ${url}`)
+
   // Author pages exist and are linked from Article, but stay out of the sitemap.
   if (url.startsWith(`${site}/autor/`) || url.startsWith(`${site}/en/autor/`)) {
     assert(html.includes('<meta name="robots" content="noindex, follow">'), url)
