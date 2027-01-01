@@ -9,7 +9,7 @@
     "build": "bun scripts/generate-author-thumbs.mjs && bun scripts/generate-og-tips.mjs && astro build",
     "preview": "astro preview",
     "performance:budget": "node scripts/check-performance-budget.mjs",
-    "seo:check": "node scripts/check-seo.mjs",
+    "seo:check": "bun scripts/check-seo.mjs",
     "astro": "astro",
     "export": "bun scripts/generate-formats.mjs",
     "generate:og": "node scripts/generate-og-image.mjs",

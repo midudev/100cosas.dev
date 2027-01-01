@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import assert from "node:assert/strict"
 import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -7,13 +7,22 @@ import { buildOutput as root } from "./build-output.mjs"
 const read = (file) => readFileSync(join(root, file), "utf8")
 const site = "https://100cosas.dev"
 const pages = new Map()
+const profiles = new Set()
+const tips = new Map()
 const titles = new Set()
 
 for (const file of globSync("**/index.html", { cwd: root })) {
   const html = read(file)
+  const url = new URL(file.slice(0, -"index.html".length).normalize("NFC"), site).href
+  // Author pages exist and are linked from Article, but stay out of the sitemap.
+  if (url.startsWith(`${site}/autor/`) || url.startsWith(`${site}/en/autor/`)) {
+    assert(html.includes('<meta name="robots" content="noindex, follow">'), url)
+    assert(html.includes(`<link rel="canonical" href="${url}">`), url)
+    profiles.add(url)
+    continue
+  }
   if (html.includes('<meta name="robots" content="noindex')) continue
 
-  const url = new URL(file.slice(0, -"index.html".length).normalize("NFC"), site).href
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
   assert(title && !titles.has(title), `Missing or duplicate title: ${url}`)
   titles.add(title)
@@ -28,26 +37,27 @@ for (const file of globSync("**/index.html", { cwd: root })) {
   const article = schemas.find((schema) => schema["@type"] === "Article")
   const lang = html.match(/<html lang="([^"]+)"/)?.[1]
   assert.equal(lang, url.startsWith(`${site}/en/`) ? "en" : "es", url)
+  const number = url.match(/\/(?:consejo|tip)\/(\d+)-/)?.[1]
   if (/\/(consejo|tip)\//.test(url)) {
+    assert(number && !tips.has(`${lang}/${number}`), url)
+    tips.set(`${lang}/${number}`, url)
     assert.equal(article?.mainEntityOfPage, url, url)
     assert.equal(article.inLanguage, lang, url)
     assert(html.includes(`<meta name="author" content="${article.author.name}">`), url)
   }
-  pages.set(url, { lang, alternates, article })
+  pages.set(url, { lang, alternates, article, number })
 }
 
 const sitemap = [...read("sitemap-0.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url)
 assert(pages.size > 0, "Build the site before checking SEO")
 assert.deepEqual(sitemap.sort(), [...pages.keys()].sort(), "Sitemap must match indexable pages")
 
-for (const [url, { lang, alternates, article }] of pages) {
+for (const [url, { lang, alternates, article, number }] of pages) {
   if (article) {
     const profile = article.mentions.url
-    assert(pages.has(profile), `Missing profile: ${profile}`)
+    assert(profiles.has(profile), `Missing profile: ${profile}`)
     const otherLang = lang === "en" ? "es" : "en"
-    const otherBase = lang === "en" ? "/consejo/" : "/en/tip/"
-    const number = url.match(/\/(\d+)-/)?.[1]
-    const match = sitemap.find((href) => href.startsWith(`${site}${otherBase}${number}-`))
+    const match = tips.get(`${otherLang}/${number}`)
     const otherProfile = pages.get(match)?.article?.mentions.url
     // A number alone is not a translation. The two editions sometimes cite different people.
     const translated = otherProfile && profile.split("/").at(-2) === otherProfile.split("/").at(-2)
@@ -66,4 +76,4 @@ for (const [url, { lang, alternates, article }] of pages) {
   }
 }
 
-console.log(`[seo] Verified ${pages.size} indexable pages`)
+console.log(`[seo] Verified ${pages.size} indexable pages and ${profiles.size} author profiles`)
